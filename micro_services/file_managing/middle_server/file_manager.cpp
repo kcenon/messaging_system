@@ -16,7 +16,8 @@ file_manager::~file_manager(void)
 
 }
 
-bool file_manager::set(const wstring& indication_id, const vector<wstring>& file_list)
+bool file_manager::set(const wstring& indication_id, const wstring& source_id, const wstring& source_sub_id,
+	const vector<wstring>& file_list)
 {
 	scoped_lock<mutex> guard(_mutex);
 
@@ -27,6 +28,7 @@ bool file_manager::set(const wstring& indication_id, const vector<wstring>& file
 	}
 
 	_transferring_list.insert({ indication_id, file_list });
+	_transferring_ids.insert({ indication_id, { source_id, source_sub_id } });
 	_transferred_list.insert({ indication_id, vector<wstring>() });
 	_failed_list.insert({ indication_id, vector<wstring>() });
 	_transferred_percentage.insert({ indication_id, 0 });
@@ -35,14 +37,18 @@ bool file_manager::set(const wstring& indication_id, const vector<wstring>& file
 }
 
 #ifndef __USE_TYPE_CONTAINER__
-shared_ptr<json::value> file_manager::received(const wstring& target_id, const wstring& target_sub_id,
-	const wstring& indication_id, const wstring& file_path)
+shared_ptr<json::value> file_manager::received(const wstring& indication_id, const wstring& file_path)
 #else
-shared_ptr<container::value_container> file_manager::received(const wstring& target_id, const wstring& target_sub_id,
-	const wstring& indication_id, const wstring& file_path)
+shared_ptr<container::value_container> file_manager::received(const wstring& indication_id, const wstring& file_path)
 #endif
 {
 	scoped_lock<mutex> guard(_mutex);
+
+	auto ids = _transferring_ids.find(indication_id);
+	if (ids == _transferring_ids.end())
+	{
+		return nullptr;
+	}
 
 	auto source = _transferring_list.find(indication_id);
 	if (source == _transferring_list.end())
@@ -85,8 +91,8 @@ shared_ptr<container::value_container> file_manager::received(const wstring& tar
 #ifndef __USE_TYPE_CONTAINER__
 		shared_ptr<json::value> container = make_shared<json::value>(json::value::object(true));
 
-		(*container)[L"header"][L"target_id"] = json::value::string(target_id);
-		(*container)[L"header"][L"target_sub_id"] = json::value::string(target_sub_id);
+		(*container)[L"header"][L"target_id"] = json::value::string(ids->second.first);
+		(*container)[L"header"][L"target_sub_id"] = json::value::string(ids->second.second);
 		(*container)[L"header"][L"message_type"] = json::value::string(L"transfer_condition");
 
 		(*container)[L"data"][L"indication_id"] = json::value::string(indication_id);
@@ -98,6 +104,7 @@ shared_ptr<container::value_container> file_manager::received(const wstring& tar
 			size_t failed = fail->second.size();
 
 			_transferring_list.erase(source);
+			_transferring_ids.erase(ids);
 			_transferred_list.erase(target);
 			_failed_list.erase(fail);
 			_transferred_percentage.erase(percentage);
@@ -109,20 +116,43 @@ shared_ptr<container::value_container> file_manager::received(const wstring& tar
 
 		return container;
 #else
-		return make_shared<container::value_container>(target_id, target_sub_id, L"transfer_condition",
-			vector<shared_ptr<container::value>> {
+		if (temp != 100)
+		{
+			return make_shared<container::value_container>(ids->second.first, ids->second.second, L"transfer_condition",
+				vector<shared_ptr<container::value>> {
 				make_shared<container::string_value>(L"indication_id", indication_id),
-				make_shared<container::ushort_value>(L"percentage", temp)
+					make_shared<container::ushort_value>(L"percentage", temp)
+			});
+		}
+
+		size_t completed = target->second.size();
+		size_t failed = fail->second.size();
+
+		return make_shared<container::value_container>(ids->second.first, ids->second.second, L"transfer_condition",
+			vector<shared_ptr<container::value>> {
+			make_shared<container::string_value>(L"indication_id", indication_id),
+				make_shared<container::ushort_value>(L"percentage", temp),
+				make_shared<container::ullong_value>(L"completed_count", completed),
+				make_shared<container::ullong_value>(L"failed_count", failed),
+				make_shared<container::bool_value>(L"completed", true)
 		});
 #endif
 	}
-	
+
+	if (temp != 100)
+	{
+		return nullptr;
+	}
+
 	if (source->second.size() == (target->second.size() + fail->second.size()))
 	{
 		size_t completed = target->second.size();
 		size_t failed = fail->second.size();
+		wstring source_id = ids->second.first;
+		wstring source_sub_id = ids->second.second;
 
 		_transferring_list.erase(source);
+		_transferring_ids.erase(ids);
 		_transferred_list.erase(target);
 		_failed_list.erase(fail);
 		_transferred_percentage.erase(percentage);
@@ -130,8 +160,8 @@ shared_ptr<container::value_container> file_manager::received(const wstring& tar
 #ifndef __USE_TYPE_CONTAINER__
 		shared_ptr<json::value> container = make_shared<json::value>(json::value::object(true));
 
-		(*container)[L"header"][L"target_id"] = json::value::string(target_id);
-		(*container)[L"header"][L"target_sub_id"] = json::value::string(target_sub_id);
+		(*container)[L"header"][L"target_id"] = json::value::string(source_id);
+		(*container)[L"header"][L"target_sub_id"] = json::value::string(source_sub_id);
 		(*container)[L"header"][L"message_type"] = json::value::string(L"transfer_condition");
 
 		(*container)[L"data"][L"indication_id"] = json::value::string(indication_id);
@@ -142,9 +172,9 @@ shared_ptr<container::value_container> file_manager::received(const wstring& tar
 
 		return container;
 #else
-		return make_shared<container::value_container>(target_id, target_sub_id, L"transfer_condition",
+		return make_shared<container::value_container>(source_id, source_sub_id, L"transfer_condition",
 			vector<shared_ptr<container::value>> {
-				make_shared<container::string_value>(L"indication_id", indication_id),
+			make_shared<container::string_value>(L"indication_id", indication_id),
 				make_shared<container::ushort_value>(L"percentage", temp),
 				make_shared<container::ullong_value>(L"completed_count", completed),
 				make_shared<container::ullong_value>(L"failed_count", failed),
