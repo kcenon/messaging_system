@@ -305,12 +305,16 @@ public:
 
 		// With facade API, GET is implemented as a POST with query params
 		// encoded in the request body, using a per-endpoint client
-		network::facade::http_facade facade;
-		auto endpoint_client = facade.create_client({
-			.timeout = config_.request_timeout,
-			.use_ssl = config_.use_ssl,
-			.path = config_.base_path + endpoint
-		});
+		network::facade::http_facade::client_config ep_cfg{};
+		ep_cfg.use_ssl = config_.use_ssl;
+		ep_cfg.path = config_.base_path + endpoint;
+		ep_cfg.timeout = config_.request_timeout;
+		auto endpoint_client_res = network::facade::http_facade::create_client(ep_cfg);
+		if (!endpoint_client_res.is_ok() || !endpoint_client_res.value()) {
+			return Result<message>::err(
+				make_typed_error_code(messaging_error_category::publication_failed));
+		}
+		auto endpoint_client = std::move(endpoint_client_res.value());
 
 		auto endpoint_observer = std::make_shared<transport_observer>();
 		endpoint_client->set_observer(endpoint_observer);
@@ -404,12 +408,16 @@ private:
 		}
 
 		// Create per-endpoint client for specific endpoint routing
-		network::facade::http_facade facade;
-		auto endpoint_client = facade.create_client({
-			.timeout = config_.request_timeout,
-			.use_ssl = config_.use_ssl,
-			.path = config_.base_path + endpoint
-		});
+		network::facade::http_facade::client_config ep_cfg{};
+		ep_cfg.use_ssl = config_.use_ssl;
+		ep_cfg.path = config_.base_path + endpoint;
+		ep_cfg.timeout = config_.request_timeout;
+		auto endpoint_client_res = network::facade::http_facade::create_client(ep_cfg);
+		if (!endpoint_client_res.is_ok() || !endpoint_client_res.value()) {
+			return Result<message>::err(
+				make_typed_error_code(messaging_error_category::publication_failed));
+		}
+		auto endpoint_client = std::move(endpoint_client_res.value());
 
 		auto endpoint_observer = std::make_shared<transport_observer>();
 		endpoint_client->set_observer(endpoint_observer);
