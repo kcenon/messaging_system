@@ -153,6 +153,11 @@ if(MESSAGING_USE_EXTERNAL_SYSTEMS)
 
     # Optional: network_system for transport implementations (websocket_transport, http_transport)
     if(KCENON_WITH_NETWORK_SYSTEM)
+        set(KCENON_NETWORK_STRICT_DEPS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_ENABLE_TLS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
         unified_find_dependency(network_system REQUIRED) # Tier 2: Network I/O
     else()
         message(STATUS "Network system disabled - transport implementations will use stub mode")

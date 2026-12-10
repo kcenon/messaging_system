@@ -87,6 +87,7 @@ set(_UNIFIED_TARGET_MAP_database_system
 )
 
 set(_UNIFIED_TARGET_MAP_network_system
+    "kcenon::network_all"
     "network"
     "network_system"
     "NetworkSystem::network"
