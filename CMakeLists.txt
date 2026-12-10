@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(messaging_system
-    VERSION 0.1.0.0
+    VERSION 1.0.0
     DESCRIPTION "Modern messaging infrastructure with advanced patterns"
     LANGUAGES CXX
 )
@@ -153,6 +153,11 @@ if(MESSAGING_USE_EXTERNAL_SYSTEMS)
 
     # Optional: network_system for transport implementations (websocket_transport, http_transport)
     if(KCENON_WITH_NETWORK_SYSTEM)
+        set(KCENON_NETWORK_STRICT_DEPS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_ENABLE_TLS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(KCENON_NETWORK_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
         unified_find_dependency(network_system REQUIRED) # Tier 2: Network I/O
     else()
         message(STATUS "Network system disabled - transport implementations will use stub mode")
@@ -394,19 +399,6 @@ if(KCENON_WITH_NETWORK_SYSTEM)
         endif()
     endforeach()
 
-    # Workaround: network_system links asio as PRIVATE, so asio headers are not
-    # propagated to dependent targets. We need to find and link asio directly
-    # to ensure asio.hpp is available when compiling network_system headers.
-    # See: https://github.com/kcenon/network_system/issues/XXX
-    find_package(asio CONFIG QUIET)
-    if(TARGET asio::asio)
-        target_link_libraries(messaging_system_core PUBLIC asio::asio)
-        target_compile_definitions(messaging_system_core PUBLIC ASIO_STANDALONE ASIO_NO_DEPRECATED)
-        if(WIN32)
-            target_compile_definitions(messaging_system_core PUBLIC _WIN32_WINNT=0x0601)
-        endif()
-        message(STATUS "Linked asio::asio directly to messaging_system_core (network_system workaround)")
-    endif()
 endif()
 
 # =============================================================================
