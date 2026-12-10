@@ -59,14 +59,18 @@ public:
 		, serializer_()
 		, reconnect_attempts_(0)
 		, current_reconnect_delay_(config.reconnect_delay) {
-		// Create WebSocket client via facade (returns i_protocol_client)
-		network::facade::websocket_facade facade;
-		client_ = facade.create_client({
-			.client_id = generate_client_id(),
-			.ping_interval = config.ping_interval
-		});
+		// Create WebSocket client via facade (returns Result<i_protocol_client>)
+		network::facade::websocket_facade::client_config net_cfg{};
+		net_cfg.client_id = generate_client_id();
+		net_cfg.ping_interval = config.ping_interval;
+		auto client_res = network::facade::websocket_facade::create_client(net_cfg);
+		if (client_res.is_ok()) {
+			client_ = std::move(client_res.value());
+		}
 
-		setup_callbacks();
+		if (client_) {
+			setup_callbacks();
+		}
 	}
 
 	~impl() {
