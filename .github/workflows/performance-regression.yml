@@ -1,0 +1,72 @@
+name: Performance Regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'include/**'
+      - 'src/**'
+      - 'test/benchmarks/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/performance-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  performance-regression:
+    uses: kcenon/common_system/.github/workflows/reusable-perf-regression.yml@main
+    with:
+      apt-packages: 'cmake build-essential ninja-build pkg-config clang lld libgtest-dev libgmock-dev libyaml-cpp-dev libssl-dev'
+      repetitions: 5
+      threshold-pct: 10
+      timeout-minutes: 40
+      comment-title: 'messaging_system Performance A/B Report'
+      setup-cmd: |
+        cd "$WORKSPACE_ROOT"
+        for dep in common_system thread_system logger_system container_system network_system monitoring_system; do
+          [ -d "$dep" ] || git clone --depth 1 "https://github.com/kcenon/${dep}.git"
+        done
+      build-cmd: |
+        cmake -B "$BUILD_DIR" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=clang \
+          -DCMAKE_CXX_COMPILER=clang++ \
+          -DMESSAGING_BUILD_BENCHMARKS=ON \
+          -DMESSAGING_BUILD_TESTS=OFF \
+          -DMESSAGING_BUILD_INTEGRATION_TESTS=OFF \
+          -DMESSAGING_BUILD_EXAMPLES=OFF \
+          -DMESSAGING_USE_LOCAL_SYSTEMS=ON
+        cmake --build "$BUILD_DIR" --target bench_message_creation bench_message_queue bench_topic_router -j
+      run-cmd: |
+        LOG="$BUILD_DIR/bench_raw.log"
+        : > "$LOG"
+        for b in bench_message_creation bench_message_queue bench_topic_router; do
+          BIN="$(find "$BUILD_DIR" -type f -name "$b" -perm -111 | head -n 1)"
+          if [ -n "$BIN" ]; then
+            echo "=== BIN:$b ===" >> "$LOG"
+            "$BIN" >> "$LOG" 2>&1 || true
+          fi
+        done
+        python3 - "$LOG" "$PERF_OUT" << 'PY'
+        import json, re, sys
+        text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+        benches = []
+        section = None
+        for line in text.splitlines():
+            m_sec = re.match(r"^===\s*(.+?)\s*===$", line.strip())
+            if m_sec and not m_sec.group(1).startswith("BIN:"):
+                section = m_sec.group(1)
+                continue
+            m_mean = re.match(r"^\s*Mean:\s*([0-9.]+)\s*(ns|us|ms|s)\b", line)
+            if m_mean and section:
+                benches.append({
+                    "name": section,
+                    "real_time": float(m_mean.group(1)),
+                    "time_unit": m_mean.group(2),
+                })
+                section = None
+        open(sys.argv[2], "w", encoding="utf-8").write(json.dumps({"benchmarks": benches}, indent=2) + "\n")
+        PY
