@@ -100,13 +100,17 @@ public:
 		headers_ = config_.default_headers;
 
 		// Create HTTP client via facade
-		network::facade::http_facade facade;
-		client_ = facade.create_client({
-			.timeout = config.request_timeout,
-			.use_ssl = config.use_ssl,
-			.path = config.base_path + config.publish_endpoint
-		});
-		client_->set_observer(observer_);
+		network::facade::http_facade::client_config net_cfg{};
+		net_cfg.use_ssl = config.use_ssl;
+		net_cfg.path = config.base_path + config.publish_endpoint;
+		net_cfg.timeout = config.request_timeout;
+		auto client_res = network::facade::http_facade::create_client(net_cfg);
+		if (client_res.is_ok()) {
+			client_ = std::move(client_res.value());
+			if (client_) {
+				client_->set_observer(observer_);
+			}
+		}
 	}
 
 	~impl() {

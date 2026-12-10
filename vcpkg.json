@@ -8,7 +8,6 @@
   "license": "BSD-3-Clause",
   "supports": "!(uwp | xbox)",
   "dependencies": [
-    "asio",
     "fmt",
     "nlohmann-json",
     "spdlog"
@@ -58,7 +57,6 @@
     { "name": "gtest", "version": "1.17.0" },
     { "name": "benchmark", "version": "1.9.5" },
     { "name": "spdlog", "version": "1.15.3" },
-    { "name": "asio", "version": "1.30.2" },
     { "name": "openssl", "version": "3.4.1" }
   ]
 }

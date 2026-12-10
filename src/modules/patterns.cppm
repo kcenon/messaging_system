@@ -47,7 +47,7 @@ module;
 #include <vector>
 
 // Third-party headers
-#include <core/container.h>
+#include <kcenon/container/container.h>
 
 export module kcenon.messaging:patterns;
 
