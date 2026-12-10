@@ -38,7 +38,8 @@ jobs:
           -DMESSAGING_BUILD_TESTS=OFF \
           -DMESSAGING_BUILD_INTEGRATION_TESTS=OFF \
           -DMESSAGING_BUILD_EXAMPLES=OFF \
-          -DMESSAGING_USE_LOCAL_SYSTEMS=ON
+          -DMESSAGING_USE_LOCAL_SYSTEMS=ON \
+          -DKCENON_NETWORK_NO_TLS=ON
         cmake --build "$BUILD_DIR" --target bench_message_creation bench_message_queue bench_topic_router -j
       run-cmd: |
         LOG="$BUILD_DIR/bench_raw.log"
