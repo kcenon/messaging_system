@@ -1,0 +1,117 @@
+name: Fuzzing Tests
+
+on:
+  schedule:
+    # Weekly staggered schedule (Sunday 09:13 UTC)
+    - cron: '13 9 * * 0'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'include/kcenon/messaging/task/cron_parser.h'
+      - 'src/impl/task/cron_parser.cpp'
+      - 'include/kcenon/messaging/serialization/**'
+      - 'test/fuzz/**'
+      - '.github/workflows/fuzzing.yml'
+  workflow_dispatch:
+    inputs:
+      fuzz_duration:
+        description: 'Fuzzing duration in seconds'
+        required: false
+        default: '300'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'schedule' || 'ci' }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz Parsers & Serializers (libFuzzer + ASan/UBSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Checkout common_system and container_system
+        run: |
+          git clone --depth 1 https://github.com/kcenon/common_system.git ../common_system
+          git clone --depth 1 https://github.com/kcenon/container_system.git ../container_system
+
+      - name: Install Clang and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang llvm nlohmann-json3-dev
+
+      - name: Build container_system with ASan/UBSan
+        run: |
+          CC=clang CXX=clang++ cmake -S ../container_system -B build-container -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_CONTAINER_SAMPLES=OFF \
+            -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer"
+          cmake --build build-container --parallel
+
+      - name: Build fuzz targets
+        run: |
+          mkdir -p build-fuzz corpus/cron corpus/serializer
+          printf '*/5 * * * *\n' > corpus/cron/every5
+          printf '0 12 1-15 * 1-5\n' > corpus/cron/range
+          printf '{"key":"value"}' > corpus/serializer/json_seed
+          printf '@header{{[1,test];}};@data{{}};' > corpus/serializer/bin_seed
+
+          clang++ -std=c++20 -O1 -g \
+            -fsanitize=fuzzer,address,undefined \
+            -fno-omit-frame-pointer \
+            -Iinclude -I../common_system/include \
+            test/fuzz/fuzz_cron_parser.cpp \
+            src/impl/task/cron_parser.cpp \
+            -o build-fuzz/fuzz_cron_parser
+
+          CONTAINER_LIB=$(find build-container -name 'libcontainer_system*.a' | head -n 1)
+          clang++ -std=c++20 -O1 -g \
+            -fsanitize=fuzzer,address,undefined \
+            -fno-omit-frame-pointer \
+            -DKCENON_HAS_COMMON_SYSTEM=1 -DCONTAINER_HAS_RESULT=1 -DCONTAINER_USE_COMMON_SYSTEM=1 \
+            -Iinclude -I../common_system/include -I../container_system/include -I../container_system \
+            test/fuzz/fuzz_message_serializer.cpp \
+            src/impl/core/message.cpp \
+            "${CONTAINER_LIB}" \
+            -o build-fuzz/fuzz_message_serializer
+
+      - name: Run fuzz_cron_parser
+        shell: bash
+        env:
+          FUZZ_DURATION: ${{ github.event_name == 'pull_request' && '20' || (github.event.inputs.fuzz_duration || '300') }}
+        run: |
+          ./build-fuzz/fuzz_cron_parser corpus/cron \
+            -max_total_time="${FUZZ_DURATION}" \
+            -max_len=512 \
+            -print_final_stats=1 \
+            2>&1 | tee fuzz_cron_parser.log
+
+      - name: Run fuzz_message_serializer
+        shell: bash
+        env:
+          FUZZ_DURATION: ${{ github.event_name == 'pull_request' && '20' || (github.event.inputs.fuzz_duration || '300') }}
+        run: |
+          ./build-fuzz/fuzz_message_serializer corpus/serializer \
+            -max_total_time="${FUZZ_DURATION}" \
+            -max_len=8192 \
+            -print_final_stats=1 \
+            2>&1 | tee fuzz_message_serializer.log
+
+      - name: Upload crashes
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: messaging-fuzz-crashes
+          path: |
+            crash-*
+            leak-*
+            timeout-*
+            fuzz_*.log
+          if-no-files-found: ignore
