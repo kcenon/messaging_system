@@ -1,0 +1,62 @@
+name: Diagnostic Soak Test
+
+on:
+  schedule:
+    # Weekly staggered schedule (Sunday 09:43 UTC)
+    - cron: '43 9 * * 0'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/soak-diagnostic.yml'
+      - 'tools/soak/**'
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: 'Diagnostic soak duration in seconds'
+        required: false
+        default: '1800'
+      shadow_mode:
+        description: 'Shadow mode (report only, do not fail job on leak warnings)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'schedule' || 'ci' }}
+  cancel-in-progress: true
+
+jobs:
+  soak-diagnostic:
+    uses: kcenon/common_system/.github/workflows/reusable-soak.yml@main
+    with:
+      apt-packages: 'cmake ninja-build build-essential libgtest-dev libgmock-dev libyaml-cpp-dev nlohmann-json3-dev'
+      setup-cmd: >-
+        for dep in common_system thread_system logger_system container_system network_system monitoring_system; do
+          [ -d "../${dep}" ] || git clone --depth 1 "https://github.com/kcenon/${dep}.git" "../${dep}";
+        done
+      build-cmd: >-
+        cmake -S . -B build-soak -G Ninja
+        -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+        -DCMAKE_BUILD_TYPE=Release
+        -DMESSAGING_BUILD_TESTS=ON
+        -DMESSAGING_BUILD_INTEGRATION_TESTS=OFF
+        -DMESSAGING_BUILD_EXAMPLES=OFF
+        -DMESSAGING_USE_LOCAL_SYSTEMS=ON
+        -DKCENON_NETWORK_ENABLE_TLS=OFF &&
+        cmake --build build-soak --parallel
+        --target test_message
+        --target test_message_queue
+        --target test_topic_router
+        --target test_message_bus
+        --target test_message_broker &&
+        chmod +x tools/soak/run_soak_loop.sh
+      target-cmd: 'bash tools/soak/run_soak_loop.sh build-soak'
+      config-path: 'tools/soak/soak-config.json'
+      duration-seconds: ${{ github.event_name == 'pull_request' && 30 || fromJSON(inputs.duration_seconds || '1800') }}
+      warmup-seconds: ${{ github.event_name == 'pull_request' && 5 || 120 }}
+      shadow-mode: ${{ github.event_name == 'pull_request' && false || (inputs.shadow_mode != false) }}
+      timeout-minutes: 90
+      artifact-name: 'messaging-system-soak-diagnostic'

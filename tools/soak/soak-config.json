@@ -1,0 +1,13 @@
+{
+  "name": "messaging_system-soak",
+  "description": "Diagnostic and 24h soak configuration for messaging_system queue, router, bus, and broker churn",
+  "sample_interval_seconds": 2.0,
+  "warmup_seconds": 120.0,
+  "thresholds": {
+    "max_rss_growth_kb_per_hour": 10240.0,
+    "max_rss_ratio": 2.0,
+    "max_rss_mb": 512.0,
+    "max_fd_delta": 32,
+    "max_close_wait": 16
+  }
+}
