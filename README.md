@@ -1,6 +1,6 @@
 # Messaging System
 
-> **Language:** **English** | [한국어](README_KO.md)
+> **Language:** **English** | [한국어](docs/README_KO.md)
 
 <div align="center">
 
@@ -249,7 +249,7 @@ The build system uses `UnifiedDependencies.cmake` module which supports three mo
 The unified module provides:
 - Automatic target mapping for different naming conventions
 - Consistent dependency resolution across all modes
-- Simplified CMakeLists.txt (~300 lines vs ~920 lines previously)
+- Simplified root CMakeLists.txt (561 lines, down from ~920)
 
 ### Basic Example
 
@@ -526,7 +526,7 @@ The system includes comprehensive test coverage:
 - **Core Tests** - Message, queue, router, bus (40+ tests)
 - **Backend Tests** - Standalone and integration backends (27 tests)
 - **Pattern Tests** - All messaging patterns (80+ tests)
-- **Integration Tests** - End-to-end scenarios (4 test suites)
+- **Integration Tests** - End-to-end scenarios (12 suites)
 
 ### Running Tests
 
@@ -568,9 +568,9 @@ genhtml coverage.info --output-directory coverage_html
 - **[Production Quality](docs/PRODUCTION_QUALITY.md)** - Quality assurance and reliability
 - **[Project Structure](docs/PROJECT_STRUCTURE.md)** - Codebase organization
 - [API Reference](docs/API_REFERENCE.md) - Complete API documentation
-- [Migration Guide](docs/MIGRATION_GUIDE.md) - Upgrade instructions
-- [Patterns API](docs/PATTERNS_API.md) - Messaging patterns guide
-- [Design Patterns](docs/DESIGN_PATTERNS.md) - Architecture patterns
+- [Migration Guide](docs/guides/MIGRATION_GUIDE.md) - Upgrade instructions
+- [Patterns API](docs/advanced/PATTERNS_API.md) - Messaging patterns guide
+- [Design Patterns](docs/advanced/DESIGN_PATTERNS.md) - Architecture patterns
 
 ### Additional Resources
 
@@ -680,8 +680,8 @@ cmake --build build -j
 
 | Platform | Compiler | Status |
 |----------|----------|--------|
-| Ubuntu 22.04 | GCC 11+ | ✅ Tested |
-| Ubuntu 22.04 | Clang 14+ | ✅ Tested |
+| Ubuntu 24.04 | GCC 13+ | ✅ CI |
+| Ubuntu 24.04 | Clang + libc++ | Not in CI |
 | macOS 13+ | Apple Clang 14+ | ✅ Tested |
 | Windows 10+ | MSVC 2022+ | ✅ Tested |
 
@@ -737,7 +737,6 @@ See [LICENSE](LICENSE) file for full license text.
 - **Author**: kcenon ([@kcenon](https://github.com/kcenon))
 - **Email**: kcenon@gmail.com
 - **Issues**: [GitHub Issues](https://github.com/kcenon/messaging_system/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/kcenon/messaging_system/discussions)
 
 ---
 
