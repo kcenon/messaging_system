@@ -452,7 +452,7 @@ Memory usage: 300 MB
 
 ## Continuous Performance Monitoring
 
-Performance metrics are automatically measured in our CI/CD pipeline:
+Performance metrics can be collected locally by building and running the benchmark targets (see [Performance Regression workflow](../.github/workflows/perf-regression.yml) for CI A/B checks):
 - Regression detection on every PR
 - Historical performance tracking
 - Platform-specific benchmarks
