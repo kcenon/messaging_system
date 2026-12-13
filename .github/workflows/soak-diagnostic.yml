@@ -19,7 +19,7 @@ on:
         description: 'Shadow mode (report only, do not fail job on leak warnings)'
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -57,6 +57,6 @@ jobs:
       config-path: 'tools/soak/soak-config.json'
       duration-seconds: ${{ github.event_name == 'pull_request' && 30 || fromJSON(inputs.duration_seconds || '1800') }}
       warmup-seconds: ${{ github.event_name == 'pull_request' && 5 || 120 }}
-      shadow-mode: ${{ github.event_name == 'pull_request' && false || (inputs.shadow_mode != false) }}
+      shadow-mode: ${{ inputs.shadow_mode == true }}
       timeout-minutes: 90
       artifact-name: 'messaging-system-soak-diagnostic'
