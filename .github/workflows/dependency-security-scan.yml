@@ -2,9 +2,9 @@ name: Dependency Security Scan
 
 on:
   push:
-    branches: [ main, develop, phase3-* ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
   schedule:
     # Run security scan daily at 2 AM UTC
     - cron: '0 2 * * *'
@@ -26,29 +26,8 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Setup vcpkg manually for security scan
-      run: |
-        echo "Setting up vcpkg for security scanning..."
-        if [ ! -d "vcpkg" ]; then
-          git clone https://github.com/Microsoft/vcpkg.git vcpkg || {
-            echo "Failed to clone vcpkg, trying alternative method..."
-            wget -q https://github.com/Microsoft/vcpkg/archive/refs/heads/master.tar.gz
-            tar -xzf master.tar.gz
-            mv vcpkg-master vcpkg
-          }
-        fi
-
-        if [ -d "vcpkg" ]; then
-          cd vcpkg
-          if [ -f "./bootstrap-vcpkg.sh" ]; then
-            chmod +x ./bootstrap-vcpkg.sh
-            ./bootstrap-vcpkg.sh || echo "Bootstrap failed, continuing..."
-          fi
-          cd ..
-        fi
-
     - name: Dependency vulnerability scan
-      uses: aquasecurity/trivy-action@master
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
       with:
         scan-type: 'fs'
         scan-ref: '.'
@@ -81,7 +60,7 @@ jobs:
         with open('vcpkg.json', 'r') as f:
             manifest = json.load(f)
         
-        print("License Compatibility Check for thread-system (MIT License)")
+        print("License Compatibility Check for messaging_system (BSD-3-Clause License)")
         print("=" * 60)
         
         # Known licenses for our dependencies
@@ -135,7 +114,7 @@ jobs:
         
         echo "" >> security_report.md
         echo "## License Compatibility" >> security_report.md
-        echo "All dependencies verified for MIT license compatibility." >> security_report.md
+        echo "All dependencies verified for BSD-3-Clause license compatibility." >> security_report.md
 
     - name: Upload security report
       uses: actions/upload-artifact@v4
