@@ -1,5 +1,7 @@
 # Messaging System
 
+**Status: experimental** | **Source version:** 1.0.0 (no tagged release published yet)
+
 > **Language:** **English** | [한국어](docs/README_KO.md)
 
 <div align="center">
@@ -419,19 +421,87 @@ auto result = pipeline.process(msg.value());
 
 ## 🌟 Integration with Base Systems
 
-The messaging system integrates seamlessly with specialized base systems:
+`messaging_system` sits at **Tier 5 (`experimental`)** in the 14-repository kcenon C++20 ecosystem.
+
+### Ecosystem Dependency Map
+
+Solid arrows indicate required ecosystem dependencies; dashed arrows indicate optional or integration-mode dependencies.
+
+```mermaid
+graph TD
+    common["Tier 0: common_system"]
+    thread["Tier 1: thread_system"]
+    container["Tier 1: container_system"]
+    logger["Tier 2: logger_system"]
+    monitoring["Tier 3: monitoring_system"]
+    database["Tier 3: database_system"]
+    network["Tier 4: network_system (Zero-Asio)"]
+    messaging["Tier 5: messaging_system (experimental)"]
+    file_trans["Tier 5: file_trans_system"]
+    pacs["Tier 5: pacs_system"]
+    bridge["Tier 6: pacs_bridge"]
+    viewer["Tier 6: dicom_viewer"]
+
+    thread --> common
+    container --> common
+    logger --> common
+    logger -.-> thread
+    monitoring --> common
+    monitoring --> thread
+    monitoring -.-> logger
+    monitoring -.-> network
+    database --> common
+    database -.-> thread
+    database -.-> container
+    database -.-> logger
+    database -.-> monitoring
+    network --> common
+    network --> thread
+    messaging --> common
+    messaging --> thread
+    messaging --> container
+    messaging -.-> network
+    messaging -.-> logger
+    messaging -.-> monitoring
+    messaging -.-> database
+    file_trans --> common
+    file_trans --> thread
+    file_trans --> container
+    file_trans --> network
+    file_trans -.-> logger
+    pacs --> common
+    pacs --> thread
+    pacs --> container
+    pacs --> logger
+    pacs --> network
+    pacs -.-> database
+    pacs -.-> monitoring
+    bridge -.-> pacs
+    bridge -.-> messaging
+    bridge -.-> network
+    viewer --> pacs
+
+    style messaging fill:#f9f,stroke:#333,stroke-width:3px
+```
 
 ### Required Systems
 
-- **common_system** - Result<T> pattern, error handling, base interfaces
-- **thread_system** - High-performance thread pools for message dispatch
-- **container_system** - Type-safe message payloads and serialization
+- **[common_system](https://github.com/kcenon/common_system)** (Tier 0) - `Result<T>` pattern, error handling, base interfaces
+- **[thread_system](https://github.com/kcenon/thread_system)** (Tier 1) - High-performance thread pools for message dispatch
+- **[container_system](https://github.com/kcenon/container_system)** (Tier 1) - Type-safe message payloads and serialization
 
 ### Optional Systems
 
-- **network_system** - Distributed messaging over TCP/IP
-- **monitoring_system** - Real-time metrics and performance telemetry
-- **database_system** - Message persistence and audit logging
+- **[network_system](https://github.com/kcenon/network_system)** (Tier 4, Zero-Asio; default ON via `KCENON_WITH_NETWORK_SYSTEM`) - HTTP and WebSocket transports (`http_transport`, `websocket_transport`)
+- **[logger_system](https://github.com/kcenon/logger_system)** (Tier 2) - Async structured logging via `ILogger` / `GlobalLoggerRegistry`
+- **[monitoring_system](https://github.com/kcenon/monitoring_system)** (Tier 3) - Real-time metrics and performance telemetry
+- **[database_system](https://github.com/kcenon/database_system)** (Tier 3) - Message persistence and audit logging
+
+### Dependent Systems
+
+- **[pacs_bridge](https://github.com/kcenon/pacs_bridge)** (Tier 6, integrated mode) - Event routing and messaging in integrated PACS gateway builds
+
+See [Ecosystem Integration](docs/ECOSYSTEM.md) and the [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md) for the full 14-repository hierarchy and compatibility matrix.
 
 ### Logging Configuration
 
@@ -563,6 +633,7 @@ genhtml coverage.info --output-directory coverage_html
 
 ### Core Documentation
 
+- **[Ecosystem Integration](docs/ECOSYSTEM.md)** - Tier 0-6 ecosystem dependencies ([Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md))
 - **[Benchmarks](docs/BENCHMARKS.md)** - Performance characteristics and measurements
 - **[Features](docs/FEATURES.md)** - Complete feature documentation
 - **[Production Quality](docs/PRODUCTION_QUALITY.md)** - Quality assurance and reliability

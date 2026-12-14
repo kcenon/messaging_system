@@ -8,15 +8,20 @@ The Messaging System is a high-performance, distributed messaging framework buil
 
 ## Related Documentation
 
+### Ecosystem Documentation
+- **[Ecosystem Integration](./ECOSYSTEM.md)** - Position in the 14-repository kcenon ecosystem and dependency map
+- **[kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)** - Canonical Tier 0-6 hierarchy and version matrix
+
 ### Component-Specific Architecture
-- **[Thread System Architecture](../libraries/thread_system/docs/architecture.md)** - Lock-free thread pools and memory management
-- **[Logger System Architecture](../libraries/logger_system/docs/architecture.md)** - Asynchronous logging pipeline design
-- **[Monitoring System Architecture](../libraries/monitoring_system/docs/architecture.md)** - Real-time metrics collection
+- **[Common System](https://github.com/kcenon/common_system)** (Tier 0) - Foundation interfaces (`Result<T>`, `ILogger`, `IExecutor`)
+- **[Thread System](https://github.com/kcenon/thread_system)** (Tier 1) - Thread pools, DAG scheduling, and lock-free queues
+- **[Logger System](https://github.com/kcenon/logger_system)** (Tier 2) - Asynchronous logging pipeline design
+- **[Monitoring System](https://github.com/kcenon/monitoring_system)** (Tier 3) - Real-time metrics collection
 
 ### Module Documentation
-- **[Container System](../libraries/container_system/README.md)** - Type-safe data containers with SIMD optimization
-- **[Database System](../libraries/database_system/README.md)** - PostgreSQL integration with connection pooling
-- **[Network System](../libraries/network_system/README.md)** - Asynchronous TCP messaging infrastructure
+- **[Container System](https://github.com/kcenon/container_system)** (Tier 1) - Type-safe data containers and serialization
+- **[Database System](https://github.com/kcenon/database_system)** (Tier 3) - Multi-backend DAL with built-in connection pooling
+- **[Network System](https://github.com/kcenon/network_system)** (Tier 4) - Zero-Asio C++20 networking (TCP/TLS, UDP/DTLS, QUIC, HTTP/1-3, WebSocket, gRPC)
 
 ### Integration Guides
 - **[Performance Guide](./PERFORMANCE.md)** - Performance characteristics and optimization
