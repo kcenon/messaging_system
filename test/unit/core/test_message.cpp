@@ -53,7 +53,9 @@ TEST(MessageTest, ExpiredMessage) {
 // Test message age
 TEST(MessageTest, MessageAge) {
 	message msg;
-	std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	// Allow headroom for CLOCK_MONOTONIC (sleep_for) vs system_clock (age)
+	// truncation and minor NTP slew under continuous soak execution.
+	std::this_thread::sleep_for(std::chrono::milliseconds(25));
 	auto age = msg.age();
 	EXPECT_GE(age.count(), 10);
 }
