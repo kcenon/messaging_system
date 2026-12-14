@@ -8,6 +8,7 @@ Welcome to the Messaging System documentation! This guide provides comprehensive
 | Document | Description |
 |----------|-------------|
 | [Getting Started](./GETTING_STARTED.md) | Installation guide and first steps with Messaging System |
+| [Ecosystem Integration](./ECOSYSTEM.md) | Position in the 14-repository kcenon ecosystem and dependency map |
 | [API Reference](./API_REFERENCE.md) | Complete API documentation for all components |
 | [Patterns API](./PATTERNS_API.md) | High-level messaging patterns (Pub/Sub, Request-Reply, Event Streaming, Pipeline) |
 | [Migration Guide](./MIGRATION_GUIDE.md) | Migration guide from legacy to new architecture |
@@ -49,17 +50,18 @@ Welcome to the Messaging System documentation! This guide provides comprehensive
 
 ## 🧩 Component Documentation
 
-The messaging system integrates multiple high-performance modules:
+The messaging system integrates with the kcenon C++20 ecosystem (see [Ecosystem Integration](./ECOSYSTEM.md) and [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)):
 
 ### Core Infrastructure
-- **[Thread System](../libraries/thread_system/docs/)** - Lock-free concurrent processing framework
-- **[Logger System](../libraries/logger_system/docs/)** - High-performance asynchronous logging
-- **[Monitoring System](../libraries/monitoring_system/docs/)** - Real-time metrics and health monitoring
+- **[Common System](https://github.com/kcenon/common_system)** (Tier 0) - Foundation interfaces (`Result<T>`, `ILogger`, `IExecutor`), DI, resilience
+- **[Thread System](https://github.com/kcenon/thread_system)** (Tier 1) - Thread pools, DAG scheduling, lock-free queues
+- **[Logger System](https://github.com/kcenon/logger_system)** (Tier 2) - High-performance asynchronous logging
+- **[Monitoring System](https://github.com/kcenon/monitoring_system)** (Tier 3) - Real-time metrics and health monitoring
 
 ### Data & Communication Modules
-- **[Container System](../libraries/container_system/README.md)** - Type-safe SIMD-optimized data containers
-- **[Database System](../libraries/database_system/README.md)** - PostgreSQL integration with connection pooling
-- **[Network System](../libraries/network_system/README.md)** - Asynchronous TCP messaging infrastructure
+- **[Container System](https://github.com/kcenon/container_system)** (Tier 1) - Type-safe containers and serialization
+- **[Database System](https://github.com/kcenon/database_system)** (Tier 3) - Multi-backend DAL with built-in connection pooling
+- **[Network System](https://github.com/kcenon/network_system)** (Tier 4) - Zero-Asio C++20 networking (TCP/TLS, UDP/DTLS, QUIC, HTTP/1-3, WebSocket, gRPC)
 
 ### Application Layer
 - **[Sample Applications](../application_layer/samples/SAMPLES_README.md)** - 8 working examples including chat server, IoT monitoring, and microservices orchestrator
