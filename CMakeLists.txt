@@ -249,6 +249,9 @@ set(MESSAGING_CORE_SOURCES
 )
 
 add_library(messaging_system_core STATIC ${MESSAGING_CORE_SOURCES})
+if(NOT TARGET MessagingSystem::messaging_system_core)
+    add_library(MessagingSystem::messaging_system_core ALIAS messaging_system_core)
+endif()
 
 set_target_properties(messaging_system_core PROPERTIES
     CXX_STANDARD 20
