@@ -188,10 +188,13 @@ TEST_F(MessageBusTest, PubSubBasic) {
 	auto pub_result = bus_->publish(msg);
 	ASSERT_TRUE(pub_result.is_ok());
 
-	// Wait for processing
+	// Wait for processing and statistics update
 	ASSERT_TRUE(wait_for_condition(
-		[&received_count]() { return received_count.load() >= 1; },
-		std::chrono::milliseconds(200)
+		[this, &received_count]() {
+			return received_count.load() >= 1 &&
+			       bus_->get_statistics().messages_processed >= 1;
+		},
+		std::chrono::milliseconds(500)
 	));
 
 	EXPECT_EQ(received_count.load(), 1);
@@ -224,9 +227,12 @@ TEST_F(MessageBusTest, PubSubMultipleMessages) {
 		ASSERT_TRUE(pub_result.is_ok());
 	}
 
-	// Wait for processing
+	// Wait for processing and statistics update
 	ASSERT_TRUE(wait_for_condition(
-		[&received_count]() { return received_count.load() >= 10; },
+		[this, &received_count]() {
+			return received_count.load() >= 10 &&
+			       bus_->get_statistics().messages_processed >= 10;
+		},
 		std::chrono::milliseconds(500)
 	));
 
@@ -406,6 +412,16 @@ TEST_F(MessageBusTest, ResetStatistics) {
 
 	auto stats = bus_->get_statistics();
 	EXPECT_EQ(stats.messages_published, 5);
+
+	// Wait for in-flight worker processing to finish before resetting statistics
+	// so background workers do not increment messages_failed after reset.
+	ASSERT_TRUE(wait_for_condition(
+		[this]() {
+			auto current = bus_->get_statistics();
+			return current.messages_processed + current.messages_failed >= 5;
+		},
+		std::chrono::milliseconds(500)
+	));
 
 	// Reset
 	bus_->reset_statistics();
@@ -602,10 +618,13 @@ TEST_F(MessageBusTransportTest, HybridModePublish) {
 	auto pub_result = bus->publish(msg);
 	EXPECT_TRUE(pub_result.is_ok());
 
-	// Wait for local processing
+	// Wait for local processing and statistics update
 	ASSERT_TRUE(wait_for_condition(
-		[&received_count]() { return received_count.load() >= 1; },
-		std::chrono::milliseconds(200)
+		[&bus, &received_count]() {
+			return received_count.load() >= 1 &&
+			       bus->get_statistics().messages_processed >= 1;
+		},
+		std::chrono::milliseconds(500)
 	));
 
 	// Check both local and remote
@@ -645,10 +664,13 @@ TEST_F(MessageBusTransportTest, ReceiveRemoteMessage) {
 	message remote_msg("remote.topic");
 	mock_transport_->simulate_incoming_message(remote_msg);
 
-	// Wait for processing
+	// Wait for processing and statistics update
 	ASSERT_TRUE(wait_for_condition(
-		[&received_count]() { return received_count.load() >= 1; },
-		std::chrono::milliseconds(200)
+		[&bus, &received_count]() {
+			return received_count.load() >= 1 &&
+			       bus->get_statistics().messages_processed >= 1;
+		},
+		std::chrono::milliseconds(500)
 	));
 
 	EXPECT_EQ(received_count.load(), 1);
@@ -743,9 +765,12 @@ TEST_F(MessageBusExecutorTest, WorkersUseExecutorWhenAvailable) {
 		ASSERT_TRUE(pub_result.is_ok());
 	}
 
-	// Wait for processing
+	// Wait for processing and statistics update
 	ASSERT_TRUE(wait_for_condition(
-		[&received_count]() { return received_count.load() >= 10; },
+		[this, &received_count]() {
+			return received_count.load() >= 10 &&
+			       bus_->get_statistics().messages_processed >= 10;
+		},
 		std::chrono::milliseconds(500)
 	));
 

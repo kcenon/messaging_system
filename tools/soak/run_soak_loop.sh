@@ -37,14 +37,22 @@ handle_stop() {
 trap handle_stop TERM INT
 
 run_step() {
-  "$@" > /dev/null &
+  local step_log
+  step_log="$(mktemp)"
+  "$@" > "${step_log}" 2>&1 &
   CHILD_PID=$!
   local rc=0
   wait "${CHILD_PID}" || rc=$?
   CHILD_PID=""
   if [[ "${STOP}" -ne 0 ]]; then
+    rm -f "${step_log}"
     return 0
   fi
+  if [[ "${rc}" -ne 0 ]]; then
+    echo "[soak] step failed (rc=${rc}): $*" >&2
+    cat "${step_log}" >&2
+  fi
+  rm -f "${step_log}"
   return "${rc}"
 }
 
