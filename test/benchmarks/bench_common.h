@@ -68,8 +68,10 @@ public:
         double min = sorted.front();
         double max = sorted.back();
 
+        const auto old_flags = std::cout.flags();
+        const auto old_prec = std::cout.precision();
         std::cout << "\n=== " << name_ << " ===\n";
-        std::cout << std::fixed << std::setprecision(3);
+        std::cout << std::fixed << std::setprecision(6);
         std::cout << "  Count: " << sorted.size() << "\n";
         std::cout << "  Mean:  " << mean << " ms\n";
         std::cout << "  Min:   " << min << " ms\n";
@@ -77,6 +79,8 @@ public:
         std::cout << "  P50:   " << p50 << " ms\n";
         std::cout << "  P95:   " << p95 << " ms\n";
         std::cout << "  P99:   " << p99 << " ms\n";
+        std::cout.flags(old_flags);
+        std::cout.precision(old_prec);
     }
 
     double mean() const {
