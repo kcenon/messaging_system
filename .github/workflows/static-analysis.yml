@@ -16,7 +16,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         submodules: recursive
         persist-credentials: true
@@ -68,7 +68,7 @@ jobs:
 
     - name: Upload clang-tidy results
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: clang-tidy-results
         path: |
@@ -85,7 +85,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         submodules: recursive
         persist-credentials: true
@@ -115,7 +115,7 @@ jobs:
 
     - name: Upload Cppcheck results
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: cppcheck-results
         path: cppcheck-results.xml

@@ -7,7 +7,7 @@
     {
       "kind": "git",
       "repository": "https://github.com/kcenon/vcpkg-registry.git",
-      "baseline": "afdfab7fbc642bd71fd4764c970a91334794021c",
+      "baseline": "d7581bc0caa5e7a515f78afff7e9cc2ad19ce9cd",
       "packages": ["kcenon-*"]
     }
   ]
