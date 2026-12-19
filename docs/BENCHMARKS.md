@@ -468,12 +468,10 @@ See [CI/CD Performance Tracking](../.github/workflows/benchmarks.yml) for detail
 | Feature | messaging_system | RabbitMQ | Kafka | Redis |
 |---------|-----------------|----------|-------|-------|
 | **In-Process** | ✅ | ❌ | ❌ | ❌ |
-| **Latency** | < 10 μs | ~1 ms | ~5 ms | ~0.1 ms |
-| **Throughput** | 100K/s | 100K/s | 1M/s | 100K/s |
 | **Persistence** | Optional | ✅ | ✅ | Optional |
 | **Clustering** | ❌ | ✅ | ✅ | ✅ |
 
-**Note**: Comparison is approximate and depends on configuration. messaging_system is optimized for in-process, low-latency messaging.
+**Note**: Cross-broker latency and throughput rows are omitted because this repository does not run side-by-side broker benchmarks against RabbitMQ, Kafka, or Redis. `messaging_system` targets in-process messaging within a single process.
 
 ---
 
