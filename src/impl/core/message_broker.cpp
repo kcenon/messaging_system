@@ -9,6 +9,7 @@
 #include <kcenon/messaging/error/messaging_error_category.h>
 
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <mutex>
 #include <regex>
@@ -22,9 +23,23 @@ namespace kcenon::messaging {
 // =============================================================================
 
 struct internal_route {
-	route_info info;
+	std::string route_id;
+	std::string topic_pattern;
+	int priority = 5;
+	std::atomic<bool> active{true};
+	std::atomic<uint64_t> messages_processed{0};
 	message_handler handler;
 	uint64_t subscription_id = 0;
+
+	route_info to_route_info() const {
+		return route_info{
+			route_id,
+			topic_pattern,
+			priority,
+			active.load(std::memory_order_acquire),
+			messages_processed.load(std::memory_order_relaxed)
+		};
+	}
 };
 
 // =============================================================================
@@ -32,16 +47,56 @@ struct internal_route {
 // =============================================================================
 
 struct internal_content_route {
-	content_route info;
+	std::string route_id;
+	content_filter filter;
+	message_handler handler;
+	int priority = 0;
+	std::atomic<bool> active{true};
+	std::atomic<uint64_t> messages_processed{0};
+
+	content_route to_content_route() const {
+		return content_route{
+			route_id,
+			filter,
+			handler,
+			priority,
+			active.load(std::memory_order_acquire),
+			messages_processed.load(std::memory_order_relaxed)
+		};
+	}
 };
+
+using content_route_snapshot =
+	std::shared_ptr<const std::vector<std::shared_ptr<internal_content_route>>>;
 
 // =============================================================================
 // Internal Transformer Data
 // =============================================================================
 
 struct internal_transformer {
-	transformer_config config;
+	std::string transformer_id;
+	transform_stage stage = transform_stage::pre_routing;
+	transformer transform_fn;
+	int order = 0;
+	std::atomic<bool> active{true};
+	std::atomic<uint64_t> messages_processed{0};
+	std::atomic<uint64_t> failures{0};
+
+	transformer_config to_config() const {
+		return transformer_config{
+			transformer_id,
+			stage,
+			transform_fn,
+			order,
+			active.load(std::memory_order_acquire),
+			messages_processed.load(std::memory_order_relaxed),
+			failures.load(std::memory_order_relaxed)
+		};
+	}
 };
+
+using transformer_snapshot =
+	std::shared_ptr<const std::vector<std::shared_ptr<internal_transformer>>>;
 
 // =============================================================================
 // Message Broker Implementation (PIMPL)
@@ -52,8 +107,9 @@ public:
 	explicit message_broker_impl(broker_config config)
 		: config_(std::move(config))
 		, router_(std::make_unique<topic_router>())
-		, running_(false) {
-		statistics_.last_reset = std::chrono::steady_clock::now();
+		, running_(false)
+		, last_reset_ticks_(
+			  std::chrono::steady_clock::now().time_since_epoch().count()) {
 	}
 
 	~message_broker_impl() {
@@ -150,19 +206,19 @@ public:
 		}
 
 		// Create internal route
-		internal_route route;
-		route.info.route_id = route_id;
-		route.info.topic_pattern = topic_pattern;
-		route.info.priority = priority;
-		route.info.active = true;
-		route.info.messages_processed = 0;
-		route.handler = std::move(handler);
+		auto route = std::make_shared<internal_route>();
+		route->route_id = route_id;
+		route->topic_pattern = topic_pattern;
+		route->priority = priority;
+		route->active.store(true, std::memory_order_relaxed);
+		route->messages_processed.store(0, std::memory_order_relaxed);
+		route->handler = std::move(handler);
 
-		// Subscribe to topic router
+		// Subscribe to topic router with direct weak_ptr handle (avoids mutex + lookup per message)
 		auto sub_result = router_->subscribe(
 			topic_pattern,
-			[this, route_id](const message& msg) {
-				return handle_route_message(route_id, msg);
+			[weak_route = std::weak_ptr<internal_route>(route)](const message& msg) {
+				return handle_route_message(weak_route, msg);
 			},
 			nullptr,
 			priority
@@ -174,7 +230,7 @@ public:
 			return common::Result<std::monostate>(sub_result.error());
 		}
 
-		route.subscription_id = sub_result.unwrap();
+		route->subscription_id = sub_result.unwrap();
 		routes_[route_id] = std::move(route);
 
 		if (config_.enable_statistics) {
@@ -196,8 +252,10 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
+		it->second->active.store(false, std::memory_order_release);
+
 		// Unsubscribe from topic router
-		auto unsub_result = router_->unsubscribe(it->second.subscription_id);
+		auto unsub_result = router_->unsubscribe(it->second->subscription_id);
 		if (!unsub_result.is_ok()) {
 			common::logging::log_warning("Failed to unsubscribe route " + route_id +
 				": " + unsub_result.error().message);
@@ -222,19 +280,20 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (it->second.info.active) {
+		auto& route = it->second;
+		if (route->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Route already active: " + route_id);
 			return common::ok();
 		}
 
 		// Re-subscribe to topic router
 		auto sub_result = router_->subscribe(
-			it->second.info.topic_pattern,
-			[this, route_id](const message& msg) {
-				return handle_route_message(route_id, msg);
+			route->topic_pattern,
+			[weak_route = std::weak_ptr<internal_route>(route)](const message& msg) {
+				return handle_route_message(weak_route, msg);
 			},
 			nullptr,
-			it->second.info.priority
+			route->priority
 		);
 
 		if (!sub_result.is_ok()) {
@@ -243,8 +302,8 @@ public:
 			return common::Result<std::monostate>(sub_result.error());
 		}
 
-		it->second.subscription_id = sub_result.unwrap();
-		it->second.info.active = true;
+		route->subscription_id = sub_result.unwrap();
+		route->active.store(true, std::memory_order_release);
 
 		if (config_.enable_statistics) {
 			update_active_routes_count();
@@ -263,20 +322,22 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (!it->second.info.active) {
+		auto& route = it->second;
+		if (!route->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Route already disabled: " + route_id);
 			return common::ok();
 		}
 
+		route->active.store(false, std::memory_order_release);
+
 		// Unsubscribe from topic router
-		auto unsub_result = router_->unsubscribe(it->second.subscription_id);
+		auto unsub_result = router_->unsubscribe(route->subscription_id);
 		if (!unsub_result.is_ok()) {
 			common::logging::log_warning("Failed to unsubscribe route " + route_id +
 				": " + unsub_result.error().message);
 		}
 
-		it->second.info.active = false;
-		it->second.subscription_id = 0;
+		route->subscription_id = 0;
 
 		if (config_.enable_statistics) {
 			update_active_routes_count();
@@ -299,7 +360,7 @@ public:
 			return common::Result<route_info>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		return common::ok(it->second.info);
+		return common::ok(it->second->to_route_info());
 	}
 
 	std::vector<route_info> get_routes() const {
@@ -309,7 +370,7 @@ public:
 		result.reserve(routes_.size());
 
 		for (const auto& [id, route] : routes_) {
-			result.push_back(route.info);
+			result.push_back(route->to_route_info());
 		}
 
 		return result;
@@ -324,8 +385,9 @@ public:
 		std::unique_lock lock(mutex_);
 
 		for (const auto& [id, route] : routes_) {
-			if (route.info.active && route.subscription_id != 0) {
-				router_->unsubscribe(route.subscription_id);
+			if (route->active.load(std::memory_order_acquire) && route->subscription_id != 0) {
+				route->active.store(false, std::memory_order_release);
+				router_->unsubscribe(route->subscription_id);
 			}
 		}
 
@@ -333,7 +395,7 @@ public:
 		router_->clear();
 
 		if (config_.enable_statistics) {
-			statistics_.active_routes = 0;
+			active_routes_.store(0, std::memory_order_relaxed);
 		}
 
 		common::logging::log_debug("All routes cleared");
@@ -349,33 +411,35 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::broker_not_started));
 		}
 
-		if (config_.enable_trace_logging) {
+		if (config_.enable_trace_logging &&
+			common::logging::is_enabled(common::interfaces::log_level::trace)) {
 			common::logging::log_trace("Routing message, topic: " + msg.metadata().topic +
 				", id: " + msg.metadata().id);
 		}
 
 		if (config_.enable_statistics) {
-			messages_routed_.fetch_add(1);
+			messages_routed_.fetch_add(1, std::memory_order_relaxed);
 		}
 
 		auto result = router_->route(msg);
 
 		if (result.is_ok()) {
 			if (config_.enable_statistics) {
-				messages_delivered_.fetch_add(1);
+				messages_delivered_.fetch_add(1, std::memory_order_relaxed);
 			}
 		} else {
 			// Check if it was a "no subscribers" error vs actual failure
 			if (result.error().code == common::error::codes::common_errors::not_found) {
 				if (config_.enable_statistics) {
-					messages_unrouted_.fetch_add(1);
+					messages_unrouted_.fetch_add(1, std::memory_order_relaxed);
 				}
-				if (config_.enable_trace_logging) {
+				if (config_.enable_trace_logging &&
+					common::logging::is_enabled(common::interfaces::log_level::trace)) {
 					common::logging::log_trace("No routes for topic: " + msg.metadata().topic);
 				}
 			} else {
 				if (config_.enable_statistics) {
-					messages_failed_.fetch_add(1);
+					messages_failed_.fetch_add(1, std::memory_order_relaxed);
 				}
 				common::logging::log_warning("Route failed for topic: " + msg.metadata().topic +
 					", error: " + result.error().message);
@@ -391,26 +455,30 @@ public:
 
 	broker_statistics get_statistics() const {
 		broker_statistics stats;
-		stats.messages_routed = messages_routed_.load();
-		stats.messages_delivered = messages_delivered_.load();
-		stats.messages_failed = messages_failed_.load();
-		stats.messages_unrouted = messages_unrouted_.load();
-		stats.active_routes = statistics_.active_routes;
-		stats.last_reset = statistics_.last_reset;
+		stats.messages_routed = messages_routed_.load(std::memory_order_relaxed);
+		stats.messages_delivered = messages_delivered_.load(std::memory_order_relaxed);
+		stats.messages_failed = messages_failed_.load(std::memory_order_relaxed);
+		stats.messages_unrouted = messages_unrouted_.load(std::memory_order_relaxed);
+		stats.active_routes = active_routes_.load(std::memory_order_relaxed);
+		stats.last_reset = std::chrono::steady_clock::time_point(
+			std::chrono::steady_clock::duration(
+				last_reset_ticks_.load(std::memory_order_relaxed)));
 		return stats;
 	}
 
 	void reset_statistics() {
-		messages_routed_.store(0);
-		messages_delivered_.store(0);
-		messages_failed_.store(0);
-		messages_unrouted_.store(0);
-		statistics_.last_reset = std::chrono::steady_clock::now();
+		messages_routed_.store(0, std::memory_order_relaxed);
+		messages_delivered_.store(0, std::memory_order_relaxed);
+		messages_failed_.store(0, std::memory_order_relaxed);
+		messages_unrouted_.store(0, std::memory_order_relaxed);
+		last_reset_ticks_.store(
+			std::chrono::steady_clock::now().time_since_epoch().count(),
+			std::memory_order_relaxed);
 
 		// Reset per-route statistics
-		std::unique_lock lock(mutex_);
+		std::shared_lock lock(mutex_);
 		for (auto& [id, route] : routes_) {
-			route.info.messages_processed = 0;
+			route->messages_processed.store(0, std::memory_order_relaxed);
 		}
 
 		common::logging::log_debug("Statistics reset");
@@ -613,7 +681,7 @@ public:
 
 		auto it = dlq_entries_.begin();
 		while (it != dlq_entries_.end()) {
-			if (it->failed_at < threshold) {
+			if (it->failed_at <= threshold) {
 				it = dlq_entries_.erase(it);
 				purged++;
 			} else {
@@ -709,15 +777,16 @@ public:
 		}
 
 		// Create internal content route
-		internal_content_route route;
-		route.info.route_id = route_id;
-		route.info.filter = std::move(filter);
-		route.info.handler = std::move(handler);
-		route.info.priority = priority;
-		route.info.active = true;
-		route.info.messages_processed = 0;
+		auto route = std::make_shared<internal_content_route>();
+		route->route_id = route_id;
+		route->filter = std::move(filter);
+		route->handler = std::move(handler);
+		route->priority = priority;
+		route->active.store(true, std::memory_order_relaxed);
+		route->messages_processed.store(0, std::memory_order_relaxed);
 
 		content_routes_[route_id] = std::move(route);
+		rebuild_content_route_snapshot_locked();
 
 		common::logging::log_debug("Content route added, id: " + route_id +
 			", priority: " + std::to_string(priority));
@@ -734,7 +803,9 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
+		it->second->active.store(false, std::memory_order_release);
 		content_routes_.erase(it);
+		rebuild_content_route_snapshot_locked();
 		common::logging::log_debug("Content route removed, id: " + route_id);
 		return common::ok();
 	}
@@ -748,12 +819,13 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (it->second.info.active) {
+		if (it->second->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Content route already active: " + route_id);
 			return common::ok();
 		}
 
-		it->second.info.active = true;
+		it->second->active.store(true, std::memory_order_release);
+		rebuild_content_route_snapshot_locked();
 		common::logging::log_debug("Content route enabled, id: " + route_id);
 		return common::ok();
 	}
@@ -767,12 +839,13 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (!it->second.info.active) {
+		if (!it->second->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Content route already disabled: " + route_id);
 			return common::ok();
 		}
 
-		it->second.info.active = false;
+		it->second->active.store(false, std::memory_order_release);
+		rebuild_content_route_snapshot_locked();
 		common::logging::log_debug("Content route disabled, id: " + route_id);
 		return common::ok();
 	}
@@ -790,7 +863,7 @@ public:
 			return common::Result<content_route>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		return common::ok(it->second.info);
+		return common::ok(it->second->to_content_route());
 	}
 
 	std::vector<content_route> get_content_routes() const {
@@ -800,7 +873,7 @@ public:
 		result.reserve(content_routes_.size());
 
 		for (const auto& [id, route] : content_routes_) {
-			result.push_back(route.info);
+			result.push_back(route->to_content_route());
 		}
 
 		return result;
@@ -814,6 +887,7 @@ public:
 	void clear_content_routes() {
 		std::unique_lock lock(content_routes_mutex_);
 		content_routes_.clear();
+		content_route_snapshot_.reset();
 		common::logging::log_debug("All content routes cleared");
 	}
 
@@ -823,67 +897,53 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::broker_not_started));
 		}
 
-		if (config_.enable_trace_logging) {
+		if (config_.enable_trace_logging &&
+			common::logging::is_enabled(common::interfaces::log_level::trace)) {
 			common::logging::log_trace("Content routing message, topic: " + msg.metadata().topic +
 				", id: " + msg.metadata().id);
 		}
 
-		// Get sorted routes by priority (highest first)
-		std::vector<std::pair<std::string, internal_content_route>> sorted_routes;
+		// Grab immutable pre-sorted snapshot under shared lock
+		content_route_snapshot snapshot;
 		{
 			std::shared_lock lock(content_routes_mutex_);
-			sorted_routes.reserve(content_routes_.size());
-			for (const auto& [id, route] : content_routes_) {
-				if (route.info.active) {
-					sorted_routes.emplace_back(id, route);
-				}
-			}
+			snapshot = content_route_snapshot_;
 		}
 
-		// Sort by priority (descending)
-		std::sort(sorted_routes.begin(), sorted_routes.end(),
-			[](const auto& a, const auto& b) {
-				return a.second.info.priority > b.second.info.priority;
-			});
-
-		// Evaluate filters and call handlers
+		// Evaluate filters and call handlers outside lock
 		bool any_matched = false;
 		bool any_failed = false;
 		std::string last_error;
 
-		for (auto& [route_id, route] : sorted_routes) {
-			try {
-				// Evaluate filter
-				if (route.info.filter(msg)) {
-					any_matched = true;
+		if (snapshot) {
+			for (const auto& route : *snapshot) {
+				try {
+					if (route->filter(msg)) {
+						any_matched = true;
 
-					// Call handler
-					auto result = route.info.handler(msg);
+						auto result = route->handler(msg);
 
-					if (result.is_ok()) {
-						// Update statistics
-						std::unique_lock lock(content_routes_mutex_);
-						auto it = content_routes_.find(route_id);
-						if (it != content_routes_.end()) {
-							it->second.info.messages_processed++;
+						if (result.is_ok()) {
+							route->messages_processed.fetch_add(1, std::memory_order_relaxed);
+						} else {
+							any_failed = true;
+							last_error = result.error().message;
+							common::logging::log_warning("Content route handler failed, route: " +
+								route->route_id + ", error: " + last_error);
 						}
-					} else {
-						any_failed = true;
-						last_error = result.error().message;
-						common::logging::log_warning("Content route handler failed, route: " +
-							route_id + ", error: " + last_error);
 					}
+				} catch (const std::exception& e) {
+					any_failed = true;
+					last_error = e.what();
+					common::logging::log_error("Content route filter/handler threw exception, route: " +
+						route->route_id + ", error: " + last_error);
 				}
-			} catch (const std::exception& e) {
-				any_failed = true;
-				last_error = e.what();
-				common::logging::log_error("Content route filter/handler threw exception, route: " +
-					route_id + ", error: " + last_error);
 			}
 		}
 
 		if (!any_matched) {
-			if (config_.enable_trace_logging) {
+			if (config_.enable_trace_logging &&
+				common::logging::is_enabled(common::interfaces::log_level::trace)) {
 				common::logging::log_trace("No content routes matched message, id: " +
 					msg.metadata().id);
 			}
@@ -934,17 +994,22 @@ public:
 		}
 
 		// Create internal transformer
-		internal_transformer t;
-		t.config = std::move(config);
-		t.config.active = true;
-		t.config.messages_processed = 0;
-		t.config.failures = 0;
+		auto t = std::make_shared<internal_transformer>();
+		t->transformer_id = config.transformer_id;
+		t->stage = config.stage;
+		t->transform_fn = std::move(config.transform_fn);
+		t->order = config.order;
+		t->active.store(true, std::memory_order_relaxed);
+		t->messages_processed.store(0, std::memory_order_relaxed);
+		t->failures.store(0, std::memory_order_relaxed);
 
-		std::string transformer_id = t.config.transformer_id;
-		int stage_int = static_cast<int>(t.config.stage);
-		int order = t.config.order;
+		std::string transformer_id = t->transformer_id;
+		const transform_stage stage = t->stage;
+		int stage_int = static_cast<int>(stage);
+		int order = t->order;
 
 		transformers_[transformer_id] = std::move(t);
+		rebuild_transformer_snapshot_locked(stage);
 
 		common::logging::log_debug("Transformer added, id: " + transformer_id +
 			", stage: " + std::to_string(stage_int) +
@@ -963,7 +1028,10 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
+		const transform_stage stage = it->second->stage;
+		it->second->active.store(false, std::memory_order_release);
 		transformers_.erase(it);
+		rebuild_transformer_snapshot_locked(stage);
 		common::logging::log_debug("Transformer removed, id: " + transformer_id);
 		return common::ok();
 	}
@@ -978,12 +1046,13 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (it->second.config.active) {
+		if (it->second->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Transformer already active: " + transformer_id);
 			return common::ok();
 		}
 
-		it->second.config.active = true;
+		it->second->active.store(true, std::memory_order_release);
+		rebuild_transformer_snapshot_locked(it->second->stage);
 		common::logging::log_debug("Transformer enabled, id: " + transformer_id);
 		return common::ok();
 	}
@@ -998,12 +1067,13 @@ public:
 			return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		if (!it->second.config.active) {
+		if (!it->second->active.load(std::memory_order_acquire)) {
 			common::logging::log_debug("Transformer already disabled: " + transformer_id);
 			return common::ok();
 		}
 
-		it->second.config.active = false;
+		it->second->active.store(false, std::memory_order_release);
+		rebuild_transformer_snapshot_locked(it->second->stage);
 		common::logging::log_debug("Transformer disabled, id: " + transformer_id);
 		return common::ok();
 	}
@@ -1021,7 +1091,7 @@ public:
 			return common::Result<transformer_config>::err(make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		return common::ok(it->second.config);
+		return common::ok(it->second->to_config());
 	}
 
 	std::vector<transformer_config> get_transformers(transform_stage stage) const {
@@ -1029,8 +1099,8 @@ public:
 
 		std::vector<transformer_config> result;
 		for (const auto& [id, t] : transformers_) {
-			if (t.config.stage == stage) {
-				result.push_back(t.config);
+			if (t->stage == stage) {
+				result.push_back(t->to_config());
 			}
 		}
 
@@ -1050,7 +1120,7 @@ public:
 		result.reserve(transformers_.size());
 
 		for (const auto& [id, t] : transformers_) {
-			result.push_back(t.config);
+			result.push_back(t->to_config());
 		}
 
 		return result;
@@ -1066,7 +1136,7 @@ public:
 
 		size_t count = 0;
 		for (const auto& [id, t] : transformers_) {
-			if (t.config.stage == stage) {
+			if (t->stage == stage) {
 				count++;
 			}
 		}
@@ -1077,11 +1147,17 @@ public:
 		std::unique_lock lock(transformers_mutex_);
 
 		for (auto it = transformers_.begin(); it != transformers_.end();) {
-			if (it->second.config.stage == stage) {
+			if (it->second->stage == stage) {
+				it->second->active.store(false, std::memory_order_release);
 				it = transformers_.erase(it);
 			} else {
 				++it;
 			}
+		}
+
+		const size_t idx = stage_index(stage);
+		if (idx < transformer_snapshots_.size()) {
+			transformer_snapshots_[idx].reset();
 		}
 
 		common::logging::log_debug("Transformers cleared for stage: " +
@@ -1090,7 +1166,13 @@ public:
 
 	void clear_all_transformers() {
 		std::unique_lock lock(transformers_mutex_);
+		for (auto& [id, t] : transformers_) {
+			t->active.store(false, std::memory_order_release);
+		}
 		transformers_.clear();
+		for (auto& snap : transformer_snapshots_) {
+			snap.reset();
+		}
 		common::logging::log_debug("All transformers cleared");
 	}
 
@@ -1099,70 +1181,42 @@ public:
 		transform_stage stage,
 		message msg) {
 
-		// Get sorted transformers for this stage
-		std::vector<std::pair<std::string, internal_transformer>> sorted_transformers;
+		transformer_snapshot snapshot;
+		const size_t idx = stage_index(stage);
 		{
 			std::shared_lock lock(transformers_mutex_);
-			for (const auto& [id, t] : transformers_) {
-				if (t.config.stage == stage && t.config.active) {
-					sorted_transformers.emplace_back(id, t);
-				}
+			if (idx < transformer_snapshots_.size()) {
+				snapshot = transformer_snapshots_[idx];
 			}
 		}
 
-		if (sorted_transformers.empty()) {
+		if (!snapshot || snapshot->empty()) {
 			return common::ok(std::move(msg));
 		}
 
-		// Sort by order (ascending)
-		std::sort(sorted_transformers.begin(), sorted_transformers.end(),
-			[](const auto& a, const auto& b) {
-				return a.second.config.order < b.second.config.order;
-			});
-
-		// Apply transformers
-		for (auto& [transformer_id, t] : sorted_transformers) {
+		// Apply transformers using immutable sorted snapshot
+		for (const auto& t : *snapshot) {
 			try {
-				auto result = t.config.transform_fn(std::move(msg));
+				auto result = t->transform_fn(std::move(msg));
 
 				if (result.is_ok()) {
 					msg = std::move(result.unwrap());
-
-					// Update statistics
-					std::unique_lock lock(transformers_mutex_);
-					auto it = transformers_.find(transformer_id);
-					if (it != transformers_.end()) {
-						it->second.config.messages_processed++;
-					}
+					t->messages_processed.fetch_add(1, std::memory_order_relaxed);
 				} else {
-					// Update failure statistics
-					{
-						std::unique_lock lock(transformers_mutex_);
-						auto it = transformers_.find(transformer_id);
-						if (it != transformers_.end()) {
-							it->second.config.failures++;
-						}
-					}
+					t->failures.fetch_add(1, std::memory_order_relaxed);
 
-					common::logging::log_warning("Transformer failed, id: " + transformer_id +
+					common::logging::log_warning("Transformer failed, id: " + t->transformer_id +
 						", error: " + result.error().message);
 					return common::Result<message>(result.error());
 				}
 			} catch (const std::exception& e) {
-				// Update failure statistics
-				{
-					std::unique_lock lock(transformers_mutex_);
-					auto it = transformers_.find(transformer_id);
-					if (it != transformers_.end()) {
-						it->second.config.failures++;
-					}
-				}
+				t->failures.fetch_add(1, std::memory_order_relaxed);
 
-				common::logging::log_error("Transformer threw exception, id: " + transformer_id +
+				common::logging::log_error("Transformer threw exception, id: " + t->transformer_id +
 					", error: " + std::string(e.what()));
 				return common::make_error<message>(
 					common::error::codes::common_errors::internal_error,
-					"Transformer '" + transformer_id + "' threw exception: " + e.what(),
+					"Transformer '" + t->transformer_id + "' threw exception: " + e.what(),
 					"messaging_system"
 				);
 			}
@@ -1172,27 +1226,19 @@ public:
 	}
 
 private:
-	common::VoidResult handle_route_message(const std::string& route_id,
-											const message& msg) {
-		message_handler handler;
-
-		{
-			std::shared_lock lock(mutex_);
-			auto it = routes_.find(route_id);
-			if (it == routes_.end() || !it->second.info.active) {
-				return common::Result<std::monostate>::err(make_typed_error_code(messaging_error_category::route_not_found));
-			}
-			handler = it->second.handler;
+	static common::VoidResult handle_route_message(
+		const std::weak_ptr<internal_route>& weak_route,
+		const message& msg) {
+		auto route = weak_route.lock();
+		if (!route || !route->active.load(std::memory_order_acquire)) {
+			return common::Result<std::monostate>::err(
+				make_typed_error_code(messaging_error_category::route_not_found));
 		}
 
-		auto result = handler(msg);
+		auto result = route->handler(msg);
 
 		if (result.is_ok()) {
-			std::unique_lock lock(mutex_);
-			auto it = routes_.find(route_id);
-			if (it != routes_.end()) {
-				it->second.info.messages_processed++;
-			}
+			route->messages_processed.fetch_add(1, std::memory_order_relaxed);
 		}
 
 		return result;
@@ -1201,11 +1247,48 @@ private:
 	void update_active_routes_count() {
 		uint64_t active_count = 0;
 		for (const auto& [id, route] : routes_) {
-			if (route.info.active) {
+			if (route->active.load(std::memory_order_relaxed)) {
 				active_count++;
 			}
 		}
-		statistics_.active_routes = active_count;
+		active_routes_.store(active_count, std::memory_order_relaxed);
+	}
+
+	void rebuild_content_route_snapshot_locked() {
+		auto next = std::make_shared<std::vector<std::shared_ptr<internal_content_route>>>();
+		next->reserve(content_routes_.size());
+		for (const auto& [id, route] : content_routes_) {
+			if (route->active.load(std::memory_order_relaxed)) {
+				next->push_back(route);
+			}
+		}
+		std::sort(next->begin(), next->end(),
+			[](const auto& a, const auto& b) {
+				return a->priority > b->priority;
+			});
+		content_route_snapshot_ = std::move(next);
+	}
+
+	static constexpr size_t stage_index(transform_stage stage) noexcept {
+		return static_cast<size_t>(stage);
+	}
+
+	void rebuild_transformer_snapshot_locked(transform_stage stage) {
+		const size_t idx = stage_index(stage);
+		if (idx >= transformer_snapshots_.size()) {
+			return;
+		}
+		auto next = std::make_shared<std::vector<std::shared_ptr<internal_transformer>>>();
+		for (const auto& [id, t] : transformers_) {
+			if (t->stage == stage && t->active.load(std::memory_order_relaxed)) {
+				next->push_back(t);
+			}
+		}
+		std::sort(next->begin(), next->end(),
+			[](const auto& a, const auto& b) {
+				return a->order < b->order;
+			});
+		transformer_snapshots_[idx] = std::move(next);
 	}
 
 	broker_config config_;
@@ -1213,14 +1296,15 @@ private:
 	std::atomic<bool> running_;
 
 	mutable std::shared_mutex mutex_;
-	std::unordered_map<std::string, internal_route> routes_;
+	std::unordered_map<std::string, std::shared_ptr<internal_route>> routes_;
 
 	// Statistics (atomic for thread safety)
 	std::atomic<uint64_t> messages_routed_{0};
 	std::atomic<uint64_t> messages_delivered_{0};
 	std::atomic<uint64_t> messages_failed_{0};
 	std::atomic<uint64_t> messages_unrouted_{0};
-	broker_statistics statistics_;
+	std::atomic<uint64_t> active_routes_{0};
+	std::atomic<std::chrono::steady_clock::rep> last_reset_ticks_{0};
 
 	// Dead Letter Queue
 	mutable std::shared_mutex dlq_mutex_;
@@ -1236,11 +1320,13 @@ private:
 
 	// Content-based routing
 	mutable std::shared_mutex content_routes_mutex_;
-	std::unordered_map<std::string, internal_content_route> content_routes_;
+	std::unordered_map<std::string, std::shared_ptr<internal_content_route>> content_routes_;
+	content_route_snapshot content_route_snapshot_;
 
 	// Transformation pipeline
 	mutable std::shared_mutex transformers_mutex_;
-	std::unordered_map<std::string, internal_transformer> transformers_;
+	std::unordered_map<std::string, std::shared_ptr<internal_transformer>> transformers_;
+	std::array<transformer_snapshot, 4> transformer_snapshots_;
 };
 
 // =============================================================================

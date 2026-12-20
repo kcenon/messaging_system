@@ -526,3 +526,102 @@ TEST_F(TopicRouterTest, VeryLongTopic) {
 
 	ASSERT_TRUE(result.is_ok());
 }
+
+TEST_F(TopicRouterTest, NonTrailingMultiLevelWildcardAndDedup) {
+	int mid_count = 0;
+	int double_hash_count = 0;
+	int catch_all_count = 0;
+
+	router_->subscribe("a.#.b", [&](const message& /* msg */) {
+		++mid_count;
+		return common::ok();
+	});
+	router_->subscribe("a.#.#.b", [&](const message& /* msg */) {
+		++double_hash_count;
+		return common::ok();
+	});
+	router_->subscribe("#", [&](const message& /* msg */) {
+		++catch_all_count;
+		return common::ok();
+	});
+
+	EXPECT_TRUE(router_->route(message("a.b")).is_ok());
+	EXPECT_EQ(mid_count, 1);
+	EXPECT_EQ(double_hash_count, 1);
+	EXPECT_EQ(catch_all_count, 1);
+
+	EXPECT_TRUE(router_->route(message("a.x.y.b")).is_ok());
+	EXPECT_EQ(mid_count, 2);
+	EXPECT_EQ(double_hash_count, 2);
+	EXPECT_EQ(catch_all_count, 2);
+
+	// Should only match '#' (not a.#.b or a.#.#.b)
+	EXPECT_TRUE(router_->route(message("a.x.c")).is_ok());
+	EXPECT_EQ(mid_count, 2);
+	EXPECT_EQ(double_hash_count, 2);
+	EXPECT_EQ(catch_all_count, 3);
+}
+
+TEST_F(TopicRouterTest, MixedExactAndWildcardPriorityOrdering) {
+	std::vector<int> order;
+
+	router_->subscribe("orders.*", [&](const message&) {
+		order.push_back(2);
+		return common::ok();
+	}, nullptr, 2);
+
+	router_->subscribe("orders.created", [&](const message&) {
+		order.push_back(9);
+		return common::ok();
+	}, nullptr, 9);
+
+	router_->subscribe("*.created", [&](const message&) {
+		order.push_back(5);
+		return common::ok();
+	}, nullptr, 5);
+
+	router_->subscribe("orders.#", [&](const message&) {
+		order.push_back(7);
+		return common::ok();
+	}, nullptr, 7);
+
+	ASSERT_TRUE(router_->route(message("orders.created")).is_ok());
+	ASSERT_EQ(order.size(), 4u);
+	EXPECT_EQ(order[0], 9);
+	EXPECT_EQ(order[1], 7);
+	EXPECT_EQ(order[2], 5);
+	EXPECT_EQ(order[3], 2);
+}
+
+TEST_F(TopicRouterTest, ReentrantUnsubscribeInCallbackDoesNotDeadlock) {
+	uint64_t sub_id = 0;
+	int calls = 0;
+
+	auto res = router_->subscribe("reentrant.topic", [&](const message&) {
+		++calls;
+		if (sub_id != 0) {
+			router_->unsubscribe(sub_id);
+		}
+		return common::ok();
+	});
+	ASSERT_TRUE(res.is_ok());
+	sub_id = res.unwrap();
+
+	EXPECT_TRUE(router_->route(message("reentrant.topic")).is_ok());
+	EXPECT_EQ(calls, 1);
+	EXPECT_TRUE(router_->route(message("reentrant.topic")).is_err());
+	EXPECT_EQ(calls, 1);
+	EXPECT_EQ(router_->get_topics().size(), 0u);
+}
+
+TEST_F(TopicRouterTest, SubscriptionMatchesZeroAllocPatterns) {
+	subscription sub{1, "svc.#.done", nullptr, nullptr, 5};
+	EXPECT_TRUE(sub.matches("svc.done"));
+	EXPECT_TRUE(sub.matches("svc.step1.step2.done"));
+	EXPECT_FALSE(sub.matches("svc.step1.fail"));
+
+	subscription wild{2, "svc.*.done", nullptr, nullptr, 5};
+	EXPECT_TRUE(wild.matches("svc.a.done"));
+	EXPECT_FALSE(wild.matches("svc.done"));
+	EXPECT_FALSE(wild.matches("svc.a.b.done"));
+}

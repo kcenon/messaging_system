@@ -176,8 +176,10 @@ common::VoidResult message_bus::publish(const message& msg) {
 			make_typed_error_code(messaging_error_category::not_running));
 	}
 
-	common::logging::log_trace("Publishing message to topic: " + msg.metadata().topic +
-		", id: " + msg.metadata().id);
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Publishing message to topic: " + msg.metadata().topic +
+			", id: " + msg.metadata().id);
+	}
 
 	common::VoidResult local_result = common::ok();
 	common::VoidResult remote_result = common::ok();
@@ -209,9 +211,51 @@ common::VoidResult message_bus::publish(const message& msg) {
 	return common::ok();
 }
 
+common::VoidResult message_bus::publish(message&& msg) {
+	if (!running_.load()) {
+		common::logging::log_debug("Publish rejected: message bus not running");
+		return common::Result<std::monostate>::err(
+			make_typed_error_code(messaging_error_category::not_running));
+	}
+
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Publishing message to topic: " + msg.metadata().topic +
+			", id: " + msg.metadata().id);
+	}
+
+	common::VoidResult local_result = common::ok();
+	common::VoidResult remote_result = common::ok();
+
+	// Route based on transport mode
+	switch (config_.mode) {
+		case transport_mode::local:
+			local_result = route_local(std::move(msg));
+			break;
+
+		case transport_mode::remote:
+			remote_result = send_to_remote(msg);
+			break;
+
+		case transport_mode::hybrid:
+			// Send remotely before moving msg into local queue
+			remote_result = send_to_remote(msg);
+			local_result = route_local(std::move(msg));
+			break;
+	}
+
+	// Check results
+	if (!local_result.is_ok() && !remote_result.is_ok()) {
+		stats_.messages_dropped.fetch_add(1);
+		return local_result;  // Return local error for diagnostics
+	}
+
+	stats_.messages_published.fetch_add(1);
+	return common::ok();
+}
+
 common::VoidResult message_bus::publish(const std::string& topic, message msg) {
 	msg.metadata().topic = topic;
-	return publish(msg);
+	return publish(std::move(msg));
 }
 
 common::Result<uint64_t> message_bus::subscribe(
@@ -263,7 +307,7 @@ common::Result<message> message_bus::request(
 	auto msg_copy = request_msg;
 	msg_copy.metadata().correlation_id = correlation_id;
 
-	auto pub_result = publish(msg_copy);
+	auto pub_result = publish(std::move(msg_copy));
 	if (!pub_result.is_ok()) {
 		unsubscribe(sub_id);
 		return common::Result<message>(pub_result.error());
@@ -348,8 +392,10 @@ common::VoidResult message_bus::handle_message(const message& msg) {
 			make_typed_error_code(messaging_error_category::message_expired));
 	}
 
-	common::logging::log_trace("Routing message, id: " + msg.metadata().id +
-		", topic: " + msg.metadata().topic);
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Routing message, id: " + msg.metadata().id +
+			", topic: " + msg.metadata().topic);
+	}
 
 	// Route message to subscribers
 	auto result = router_->route(msg);
@@ -462,8 +508,10 @@ void message_bus::handle_remote_message(const message& msg) {
 		return;
 	}
 
-	common::logging::log_trace("Received remote message, topic: " + msg.metadata().topic +
-		", id: " + msg.metadata().id);
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Received remote message, topic: " + msg.metadata().topic +
+			", id: " + msg.metadata().id);
+	}
 
 	stats_.messages_received_remote.fetch_add(1);
 
@@ -501,6 +549,15 @@ common::VoidResult message_bus::route_local(const message& msg) {
 	if (!result.is_ok()) {
 		common::logging::log_warning("Message dropped, queue full for topic: " +
 			msg.metadata().topic);
+	}
+	return result;
+}
+
+common::VoidResult message_bus::route_local(message&& msg) {
+	auto result = queue_->enqueue(std::move(msg));
+	if (!result.is_ok()) {
+		common::logging::log_warning("Message dropped, queue full: " +
+			result.error().message);
 	}
 	return result;
 }

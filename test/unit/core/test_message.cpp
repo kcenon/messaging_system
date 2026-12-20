@@ -2,7 +2,10 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <set>
 #include <thread>
+#include <unordered_set>
+#include <vector>
 
 using namespace kcenon::messaging;
 
@@ -159,4 +162,91 @@ TEST(MessageTest, DeserializeEmptyDataFails) {
 	std::vector<uint8_t> empty_data;
 	auto result = message::deserialize(empty_data);
 	EXPECT_TRUE(result.is_err());
+}
+
+TEST(MessageTest, LazyPayloadConstAccessPreserved) {
+	const message empty_msg("lazy.topic");
+	EXPECT_NO_THROW({
+		const auto& payload = empty_msg.payload();
+		EXPECT_TRUE(payload.empty());
+	});
+
+	// Copy of payload-less message also remains readable without throwing
+	const message copied_msg = empty_msg;
+	EXPECT_TRUE(copied_msg.payload().empty());
+
+	// Mutable payload() lazily allocates and persists values
+	message mutable_msg("lazy.mutable");
+	mutable_msg.payload().set("key", std::string("val"));
+	const message& const_ref = mutable_msg;
+	auto fetched = const_ref.payload().get("key");
+	ASSERT_TRUE(fetched.has_value());
+}
+
+TEST(MessageBuilderTest, LazyResetAllowsSingleUseAndReuse) {
+	message_builder builder;
+
+	auto res1 = builder.topic("first.topic")
+					   .type(message_type::command)
+					   .source("svc.1")
+					   .build();
+	ASSERT_TRUE(res1.is_ok());
+	auto msg1 = res1.unwrap();
+	EXPECT_EQ(msg1.metadata().topic, "first.topic");
+	EXPECT_EQ(msg1.metadata().type, message_type::command);
+	EXPECT_EQ(msg1.metadata().source, "svc.1");
+
+	// Calling build() immediately without re-setting topic must fail validation
+	auto empty_res = builder.build();
+	EXPECT_TRUE(empty_res.is_err());
+
+	// Reusing builder after build() produces a fresh distinct message
+	auto res2 = builder.topic("second.topic").build();
+	ASSERT_TRUE(res2.is_ok());
+	auto msg2 = res2.unwrap();
+	EXPECT_EQ(msg2.metadata().topic, "second.topic");
+	EXPECT_EQ(msg2.metadata().type, message_type::event);
+	EXPECT_TRUE(msg2.metadata().source.empty());
+	EXPECT_NE(msg1.metadata().id, msg2.metadata().id);
+}
+
+TEST(MessageTest, ConcurrentMessageIdGenerationUniqueAndValidHex) {
+	constexpr int kThreads = 8;
+	constexpr int kPerThread = 500;
+	std::vector<std::vector<std::string>> per_thread_ids(kThreads);
+	std::vector<std::thread> threads;
+	threads.reserve(kThreads);
+
+	for (int t = 0; t < kThreads; ++t) {
+		threads.emplace_back([&, t]() {
+			auto& out = per_thread_ids[static_cast<size_t>(t)];
+			out.reserve(kPerThread);
+			for (int i = 0; i < kPerThread; ++i) {
+				message msg("concurrent.id");
+				out.push_back(msg.metadata().id);
+			}
+		});
+	}
+
+	for (auto& th : threads) {
+		th.join();
+	}
+
+	std::unordered_set<std::string> unique_ids;
+	unique_ids.reserve(kThreads * kPerThread);
+	for (const auto& vec : per_thread_ids) {
+		for (const auto& id : vec) {
+			ASSERT_EQ(id.size(), 33u);
+			EXPECT_EQ(id[16], '-');
+			for (size_t i = 0; i < id.size(); ++i) {
+				if (i == 16) {
+					continue;
+				}
+				const char c = id[i];
+				EXPECT_TRUE((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+			}
+			EXPECT_TRUE(unique_ids.insert(id).second);
+		}
+	}
+	EXPECT_EQ(unique_ids.size(), static_cast<size_t>(kThreads * kPerThread));
 }

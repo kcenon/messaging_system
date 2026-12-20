@@ -7,8 +7,10 @@
 #include <atomic>
 #include <concepts>
 #include <functional>
+#include <memory>
 #include <shared_mutex>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -132,13 +134,20 @@ struct subscription {
  * - "*.created" matches "user.created", "order.created"
  */
 class topic_router {
-	std::unordered_map<std::string, std::vector<subscription>> subscriptions_;
+	struct router_index;
+	std::unique_ptr<router_index> index_;
 	mutable std::shared_mutex mutex_;
 	std::atomic<uint64_t> next_id_{1};
 	topic_router_callbacks callbacks_;
 
 public:
-	topic_router() = default;
+	topic_router();
+	~topic_router();
+
+	topic_router(const topic_router&) = delete;
+	topic_router& operator=(const topic_router&) = delete;
+	topic_router(topic_router&&) = delete;
+	topic_router& operator=(topic_router&&) = delete;
 
 	/**
 	 * @brief Set event callbacks for the router
@@ -159,9 +168,7 @@ public:
 	 *     }
 	 * });
 	 */
-	void set_callbacks(topic_router_callbacks callbacks) {
-		callbacks_ = std::move(callbacks);
-	}
+	void set_callbacks(topic_router_callbacks callbacks);
 
 	/**
 	 * @brief Subscribe to a topic pattern
