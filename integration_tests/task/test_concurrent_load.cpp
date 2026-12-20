@@ -518,14 +518,13 @@ TEST_F(ConcurrentLoadTest, StabilityWithFailingTasks) {
 	TaskCounter success_counter;
 	TaskCounter failure_counter;
 
-	std::random_device rd;
-	std::mt19937 gen(rd());
-	std::uniform_int_distribution<> dis(0, 9);
-
-	// 20% of tasks fail
+	// 20% of tasks fail (thread_local PRNG avoids data races across workers)
 	system_->register_handler("load.mixed_outcome", [&](const tsk::task& t, tsk::task_context& ctx) {
 		(void)t;
 		(void)ctx;
+
+		thread_local std::mt19937 gen(std::random_device{}());
+		std::uniform_int_distribution<> dis(0, 9);
 
 		if (dis(gen) < 2) {  // 20% failure rate
 			failure_counter.increment();

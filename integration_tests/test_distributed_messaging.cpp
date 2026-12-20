@@ -568,6 +568,7 @@ TEST_F(DistributedMessagingTest, ConcurrentPublishFromMultipleThreads) {
     ));
 
     EXPECT_EQ(counter.count(), total_messages);
+    bus_node2_->unsubscribe(sub.unwrap());
 }
 
 // ============================================================================

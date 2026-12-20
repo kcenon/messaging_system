@@ -33,6 +33,10 @@ if(KCENON_WITH_NETWORK_SYSTEM)
         ${CMAKE_SOURCE_DIR}/include
     )
 
+    if(DEFINED KCENON_NETWORK_ENABLE_TLS AND NOT KCENON_NETWORK_ENABLE_TLS)
+        target_compile_definitions(test_http_transport PRIVATE KCENON_NETWORK_NO_TLS=1)
+    endif()
+
     add_test(NAME http_transport_tests COMMAND test_http_transport)
 
     set_target_properties(test_http_transport PROPERTIES

@@ -208,8 +208,19 @@ common::Result<container_module::value_container> memory_result_backend::wait_fo
 
 		// Check if task failed
 		if (entry.state == task_state::failed) {
-			return common::Result<container_module::value_container>::err(
-				make_typed_error_code(messaging_error_category::task_failed));
+			const auto ec = make_typed_error_code(messaging_error_category::task_failed);
+			if (entry.error.has_value() && !entry.error->message.empty()) {
+				std::string msg = ec.message() + ": " + entry.error->message;
+				if (!entry.error->traceback.empty()) {
+					return common::Result<container_module::value_container>::err(
+						common::error_info(ec.value(), std::move(msg),
+							std::string(ec.category_name()), entry.error->traceback));
+				}
+				return common::Result<container_module::value_container>::err(
+					common::error_info(ec.value(), std::move(msg),
+						std::string(ec.category_name())));
+			}
+			return common::Result<container_module::value_container>::err(ec);
 		}
 
 		// Check if task was cancelled
