@@ -74,24 +74,24 @@ class MessageCounter {
 
 public:
     void increment() {
-        count_.fetch_add(1, std::memory_order_relaxed);
+        count_.fetch_add(1, std::memory_order_release);
     }
 
     void increment_error() {
-        error_count_.fetch_add(1, std::memory_order_relaxed);
+        error_count_.fetch_add(1, std::memory_order_release);
     }
 
     int count() const {
-        return count_.load(std::memory_order_relaxed);
+        return count_.load(std::memory_order_acquire);
     }
 
     int error_count() const {
-        return error_count_.load(std::memory_order_relaxed);
+        return error_count_.load(std::memory_order_acquire);
     }
 
     void reset() {
-        count_.store(0, std::memory_order_relaxed);
-        error_count_.store(0, std::memory_order_relaxed);
+        count_.store(0, std::memory_order_release);
+        error_count_.store(0, std::memory_order_release);
     }
 };
 

@@ -132,7 +132,19 @@ TEST(HttpTransportTest, ConnectWithSSLDefaultPort) {
 	http_transport transport(config);
 	auto result = transport.connect();
 
+#if defined(KCENON_NETWORK_NO_TLS)
+	EXPECT_TRUE(result.is_err());
+	EXPECT_EQ(transport.get_state(), transport_state::error);
+	EXPECT_FALSE(transport.is_connected());
+	EXPECT_TRUE(transport.disconnect().is_ok());
+
+	auto msg_res = message_builder().topic("test.tls").build();
+	ASSERT_TRUE(msg_res.is_ok());
+	EXPECT_TRUE(transport.send(msg_res.unwrap()).is_err());
+	EXPECT_TRUE(transport.send_binary({0x01, 0x02}).is_err());
+#else
 	EXPECT_TRUE(result.is_ok());
+#endif
 }
 
 TEST(HttpTransportTest, DoubleConnect) {
@@ -332,9 +344,9 @@ TEST(HttpTransportTest, StateHandlerCalledOnConnect) {
 	config.host = "localhost";
 	config.port = 8080;
 
+	std::vector<transport_state> state_changes;
 	http_transport transport(config);
 
-	std::vector<transport_state> state_changes;
 	transport.set_state_handler([&](transport_state state) {
 		state_changes.push_back(state);
 	});
@@ -356,10 +368,10 @@ TEST(HttpTransportTest, StateHandlerCalledOnDisconnect) {
 	config.host = "localhost";
 	config.port = 8080;
 
+	bool disconnected_called = false;
 	http_transport transport(config);
 	transport.connect();
 
-	bool disconnected_called = false;
 	transport.set_state_handler([&](transport_state state) {
 		if (state == transport_state::disconnected) {
 			disconnected_called = true;

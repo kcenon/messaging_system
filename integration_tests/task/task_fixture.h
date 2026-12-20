@@ -71,33 +71,33 @@ class TaskCounter {
 
 public:
 	void increment() {
-		count_.fetch_add(1, std::memory_order_relaxed);
+		count_.fetch_add(1, std::memory_order_release);
 	}
 
 	void increment_success() {
-		success_count_.fetch_add(1, std::memory_order_relaxed);
+		success_count_.fetch_add(1, std::memory_order_release);
 	}
 
 	void increment_failure() {
-		failure_count_.fetch_add(1, std::memory_order_relaxed);
+		failure_count_.fetch_add(1, std::memory_order_release);
 	}
 
 	size_t count() const {
-		return count_.load(std::memory_order_relaxed);
+		return count_.load(std::memory_order_acquire);
 	}
 
 	size_t success_count() const {
-		return success_count_.load(std::memory_order_relaxed);
+		return success_count_.load(std::memory_order_acquire);
 	}
 
 	size_t failure_count() const {
-		return failure_count_.load(std::memory_order_relaxed);
+		return failure_count_.load(std::memory_order_acquire);
 	}
 
 	void reset() {
-		count_.store(0, std::memory_order_relaxed);
-		success_count_.store(0, std::memory_order_relaxed);
-		failure_count_.store(0, std::memory_order_relaxed);
+		count_.store(0, std::memory_order_release);
+		success_count_.store(0, std::memory_order_release);
+		failure_count_.store(0, std::memory_order_release);
 	}
 };
 

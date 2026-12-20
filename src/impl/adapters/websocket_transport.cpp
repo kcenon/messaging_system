@@ -93,6 +93,13 @@ public:
 				make_typed_error_code(messaging_error_category::already_running));
 		}
 
+		if (!client_) {
+			state_ = transport_state::error;
+			notify_state_change(transport_state::error);
+			return VoidResult::err(
+				make_typed_error_code(messaging_error_category::not_supported));
+		}
+
 		state_ = transport_state::connecting;
 		notify_state_change(transport_state::connecting);
 
@@ -122,7 +129,9 @@ public:
 		// Cancel any pending reconnection
 		reconnect_attempts_ = config_.max_retries + 1;
 
-		[[maybe_unused]] auto _ = client_->stop();
+		if (client_) {
+			[[maybe_unused]] auto _ = client_->stop();
+		}
 
 		state_ = transport_state::disconnected;
 		notify_state_change(transport_state::disconnected);
@@ -132,6 +141,7 @@ public:
 
 	bool is_connected() const {
 		return state_ == transport_state::connected
+			&& client_
 			&& client_->is_connected();
 	}
 
@@ -140,7 +150,7 @@ public:
 	}
 
 	VoidResult send(const message& msg) {
-		if (!is_connected()) {
+		if (!is_connected() || !client_) {
 			return VoidResult::err(
 				make_typed_error_code(messaging_error_category::not_connected));
 		}
@@ -165,7 +175,7 @@ public:
 	}
 
 	VoidResult send_binary(const std::vector<uint8_t>& data) {
-		if (!is_connected()) {
+		if (!is_connected() || !client_) {
 			return VoidResult::err(
 				make_typed_error_code(messaging_error_category::not_connected));
 		}
@@ -278,7 +288,7 @@ public:
 	}
 
 	VoidResult send_text(const std::string& text) {
-		if (!is_connected()) {
+		if (!is_connected() || !client_) {
 			return VoidResult::err(
 				make_typed_error_code(messaging_error_category::not_connected));
 		}
@@ -449,6 +459,15 @@ private:
 			}
 
 			notify_state_change(transport_state::connecting);
+
+			if (!client_) {
+				{
+					std::lock_guard lock(mutex_);
+					state_ = transport_state::error;
+				}
+				notify_state_change(transport_state::error);
+				return;
+			}
 
 			auto result = client_->start(config_.host, config_.port);
 

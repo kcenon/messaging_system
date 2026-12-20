@@ -1,8 +1,11 @@
 #include <kcenon/messaging/backends/standalone_backend.h>
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
+#include <stdexcept>
 #include <thread>
+#include <vector>
 
 using namespace kcenon::messaging;
 using namespace kcenon::common;
@@ -208,6 +211,104 @@ TEST(StandaloneBackendTest, MultipleJobs) {
 	}
 
 	EXPECT_EQ(counter.load(), num_jobs);
+
+	backend.shutdown();
+}
+
+TEST(StandaloneBackendTest, ExecuteNullJobReturnsError) {
+	standalone_backend backend(2);
+	ASSERT_TRUE(backend.initialize().is_ok());
+
+	auto executor = backend.get_executor();
+	ASSERT_NE(executor, nullptr);
+
+	std::unique_ptr<kcenon::common::interfaces::IJob> null_job;
+	auto result = executor->execute(std::move(null_job));
+	EXPECT_TRUE(result.is_err());
+
+	backend.shutdown();
+}
+
+TEST(StandaloneBackendTest, ExecutePropagatesJobErrorAndException) {
+	standalone_backend backend(2);
+	ASSERT_TRUE(backend.initialize().is_ok());
+
+	auto executor = backend.get_executor();
+	ASSERT_NE(executor, nullptr);
+
+	class failing_job final : public kcenon::common::interfaces::IJob {
+	public:
+		VoidResult execute() override {
+			return VoidResult::err(kcenon::common::error_info{-42, "boom error"});
+		}
+		std::string get_name() const override { return "failing_job"; }
+	};
+
+	class throwing_job final : public kcenon::common::interfaces::IJob {
+	public:
+		VoidResult execute() override {
+			throw std::runtime_error("thrown boom");
+		}
+		std::string get_name() const override { return "throwing_job"; }
+	};
+
+	auto fail_res = executor->execute(std::make_unique<failing_job>());
+	ASSERT_TRUE(fail_res.is_ok());
+	EXPECT_THROW(fail_res.unwrap().get(), std::runtime_error);
+
+	auto throw_res = executor->execute(std::make_unique<throwing_job>());
+	ASSERT_TRUE(throw_res.is_ok());
+	EXPECT_THROW(throw_res.unwrap().get(), std::runtime_error);
+
+	backend.shutdown();
+}
+
+TEST(StandaloneBackendTest, ConcurrentDispatchStress) {
+	standalone_backend backend(4);
+	ASSERT_TRUE(backend.initialize().is_ok());
+
+	auto executor = backend.get_executor();
+	ASSERT_NE(executor, nullptr);
+
+	class add_job final : public kcenon::common::interfaces::IJob {
+	public:
+		explicit add_job(std::atomic<int>& counter) : counter_(counter) {}
+		VoidResult execute() override {
+			counter_.fetch_add(1, std::memory_order_relaxed);
+			return ok();
+		}
+		std::string get_name() const override { return "add_job"; }
+	private:
+		std::atomic<int>& counter_;
+	};
+
+	constexpr int num_producers = 4;
+	constexpr int jobs_per_producer = 250;
+	std::atomic<int> counter{0};
+	std::vector<std::thread> producers;
+	producers.reserve(num_producers);
+
+	for (int p = 0; p < num_producers; ++p) {
+		producers.emplace_back([&executor, &counter]() {
+			std::vector<std::future<void>> futs;
+			futs.reserve(jobs_per_producer);
+			for (int i = 0; i < jobs_per_producer; ++i) {
+				auto res = executor->execute(std::make_unique<add_job>(counter));
+				ASSERT_TRUE(res.is_ok());
+				futs.push_back(std::move(res.unwrap()));
+			}
+			for (auto& f : futs) {
+				f.get();
+			}
+		});
+	}
+
+	for (auto& t : producers) {
+		t.join();
+	}
+
+	EXPECT_EQ(counter.load(std::memory_order_acquire),
+			  num_producers * jobs_per_producer);
 
 	backend.shutdown();
 }
