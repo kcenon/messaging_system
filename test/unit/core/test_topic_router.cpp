@@ -4,6 +4,9 @@
 #include <kcenon/messaging/core/topic_router.h>
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <set>
 #include <thread>
 
@@ -624,4 +627,72 @@ TEST_F(TopicRouterTest, SubscriptionMatchesZeroAllocPatterns) {
 	EXPECT_TRUE(wild.matches("svc.a.done"));
 	EXPECT_FALSE(wild.matches("svc.done"));
 	EXPECT_FALSE(wild.matches("svc.a.b.done"));
+}
+
+TEST_F(TopicRouterTest, UnsubscribeFencesInFlightCallback) {
+	std::mutex gate_mutex;
+	std::condition_variable gate_cv;
+	bool entered_callback = false;
+	bool allow_exit = false;
+	bool callback_finished = false;
+	int callback_state = 0;
+	int* state_ptr = &callback_state;
+
+	auto sub_res = router_->subscribe("fence.topic", [&](const message&) {
+		{
+			std::lock_guard<std::mutex> lk(gate_mutex);
+			entered_callback = true;
+		}
+		gate_cv.notify_all();
+
+		{
+			std::unique_lock<std::mutex> lk(gate_mutex);
+			gate_cv.wait(lk, [&]() { return allow_exit; });
+		}
+
+		*state_ptr = 42;
+		{
+			std::lock_guard<std::mutex> lk(gate_mutex);
+			callback_finished = true;
+		}
+		return common::ok();
+	});
+	ASSERT_TRUE(sub_res.is_ok());
+	const uint64_t sub_id = sub_res.unwrap();
+
+	std::thread router_thread([this]() {
+		(void)router_->route(message("fence.topic"));
+	});
+
+	{
+		std::unique_lock<std::mutex> lk(gate_mutex);
+		gate_cv.wait(lk, [&]() { return entered_callback; });
+	}
+
+	std::atomic<bool> unsub_returned{false};
+	std::thread unsub_thread([&]() {
+		EXPECT_TRUE(router_->unsubscribe(sub_id).is_ok());
+		unsub_returned.store(true, std::memory_order_release);
+	});
+
+	// Give unsubscribe a moment to reach the drain wait while callback is blocked
+	std::this_thread::sleep_for(std::chrono::milliseconds(30));
+	EXPECT_FALSE(unsub_returned.load(std::memory_order_acquire));
+
+	{
+		std::lock_guard<std::mutex> lk(gate_mutex);
+		allow_exit = true;
+	}
+	gate_cv.notify_all();
+
+	unsub_thread.join();
+	EXPECT_TRUE(unsub_returned.load(std::memory_order_acquire));
+	{
+		std::lock_guard<std::mutex> lk(gate_mutex);
+		EXPECT_TRUE(callback_finished);
+	}
+	EXPECT_EQ(callback_state, 42);
+	state_ptr = nullptr;
+
+	router_thread.join();
 }

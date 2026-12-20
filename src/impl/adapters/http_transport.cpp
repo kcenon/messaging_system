@@ -149,6 +149,13 @@ public:
 			config_.port = config_.use_ssl ? 443 : 80;
 		}
 
+		if (!client_) {
+			state_ = transport_state::error;
+			notify_state_change(transport_state::error);
+			return VoidResult::err(
+				make_typed_error_code(messaging_error_category::not_supported));
+		}
+
 		// Start the facade client (sets target host:port)
 		auto start_result = client_->start(config_.host, config_.port);
 		if (start_result.is_err()) {
@@ -175,7 +182,9 @@ public:
 		notify_state_change(transport_state::disconnecting);
 
 		// Stop the facade client
-		[[maybe_unused]] auto stop_result = client_->stop();
+		if (client_) {
+			[[maybe_unused]] auto stop_result = client_->stop();
+		}
 
 		state_ = transport_state::disconnected;
 		notify_state_change(transport_state::disconnected);
@@ -192,7 +201,7 @@ public:
 	}
 
 	VoidResult send(const message& msg) {
-		if (!is_connected()) {
+		if (!is_connected() || !client_) {
 			return VoidResult::err(
 				make_typed_error_code(messaging_error_category::not_connected));
 		}
@@ -232,7 +241,7 @@ public:
 	}
 
 	VoidResult send_binary(const std::vector<uint8_t>& data) {
-		if (!is_connected()) {
+		if (!is_connected() || !client_) {
 			return VoidResult::err(
 				make_typed_error_code(messaging_error_category::not_connected));
 		}

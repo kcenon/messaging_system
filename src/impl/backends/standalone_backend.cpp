@@ -24,26 +24,30 @@ namespace kcenon::messaging {
 namespace {
 
 // Wraps a common::interfaces::IJob as a thread::job for thread_pool enqueue
+// with an embedded promise to avoid a separate shared_ptr control-block allocation.
 class executor_job_wrapper : public kcenon::thread::job {
 public:
-	executor_job_wrapper(std::unique_ptr<common::interfaces::IJob> wrapped,
-						 std::shared_ptr<std::promise<void>> promise)
-		: wrapped_(std::move(wrapped)), promise_(std::move(promise)) {}
+	explicit executor_job_wrapper(std::unique_ptr<common::interfaces::IJob> wrapped)
+		: wrapped_(std::move(wrapped)), promise_() {}
+
+	[[nodiscard]] std::future<void> get_future() {
+		return promise_.get_future();
+	}
 
 protected:
 	auto do_work() -> common::VoidResult override {
 		try {
 			auto result = wrapped_->execute();
 			if (result.is_err()) {
-				promise_->set_exception(
+				promise_.set_exception(
 					std::make_exception_ptr(
 						std::runtime_error(result.error().message)));
 				return result;
 			}
-			promise_->set_value();
+			promise_.set_value();
 			return common::ok();
 		} catch (...) {
-			promise_->set_exception(std::current_exception());
+			promise_.set_exception(std::current_exception());
 			return common::Result<std::monostate>::err(
 				make_typed_error_code(messaging_error_category::task_failed));
 		}
@@ -51,7 +55,7 @@ protected:
 
 private:
 	std::unique_ptr<common::interfaces::IJob> wrapped_;
-	std::shared_ptr<std::promise<void>> promise_;
+	std::promise<void> promise_;
 };
 
 // Minimal IExecutor adapter for thread_pool (avoids broken common_executor_adapter.h
@@ -63,11 +67,13 @@ public:
 
 	common::Result<std::future<void>> execute(
 		std::unique_ptr<common::interfaces::IJob>&& job) override {
-		auto promise = std::make_shared<std::promise<void>>();
-		auto future = promise->get_future();
+		if (!job) {
+			return common::Result<std::future<void>>::err(
+				make_typed_error_code(messaging_error_category::invalid_message));
+		}
 
-		auto wrapper = std::make_unique<executor_job_wrapper>(
-			std::move(job), promise);
+		auto wrapper = std::make_unique<executor_job_wrapper>(std::move(job));
+		auto future = wrapper->get_future();
 
 		auto result = pool_->enqueue(std::move(wrapper));
 		if (result.is_err()) {

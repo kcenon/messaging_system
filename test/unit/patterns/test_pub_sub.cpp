@@ -105,11 +105,15 @@ TEST_F(PubSubTest, PublisherPublishToDefaultTopic) {
 	publisher pub(bus_, "test.default");
 
 	// Subscribe to the default topic
-	bool received = false;
+	std::atomic<bool> received{false};
+	std::mutex data_mutex;
 	std::string received_topic;
 	auto sub_result = bus_->subscribe("test.default", [&](const message& msg) {
-		received = true;
-		received_topic = msg.metadata().topic;
+		{
+			std::lock_guard<std::mutex> lock(data_mutex);
+			received_topic = msg.metadata().topic;
+		}
+		received.store(true, std::memory_order_release);
 		return common::ok();
 	});
 	ASSERT_TRUE(sub_result.is_ok());
@@ -120,21 +124,31 @@ TEST_F(PubSubTest, PublisherPublishToDefaultTopic) {
 	EXPECT_TRUE(pub_result.is_ok());
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(500)));
 
-	EXPECT_TRUE(received);
-	EXPECT_EQ(received_topic, "test.default");
+	EXPECT_TRUE(received.load(std::memory_order_acquire));
+	{
+		std::lock_guard<std::mutex> lock(data_mutex);
+		EXPECT_EQ(received_topic, "test.default");
+	}
+	bus_->unsubscribe(sub_result.unwrap());
 }
 
 TEST_F(PubSubTest, PublisherPublishToSpecificTopic) {
 	publisher pub(bus_, "test.default");
 
 	// Subscribe to a different topic
-	bool received = false;
+	std::atomic<bool> received{false};
+	std::mutex data_mutex;
 	std::string received_topic;
 	auto sub_result = bus_->subscribe("test.specific", [&](const message& msg) {
-		received = true;
-		received_topic = msg.metadata().topic;
+		{
+			std::lock_guard<std::mutex> lock(data_mutex);
+			received_topic = msg.metadata().topic;
+		}
+		received.store(true, std::memory_order_release);
 		return common::ok();
 	});
 	ASSERT_TRUE(sub_result.is_ok());
@@ -145,10 +159,16 @@ TEST_F(PubSubTest, PublisherPublishToSpecificTopic) {
 	EXPECT_TRUE(pub_result.is_ok());
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(500)));
 
-	EXPECT_TRUE(received);
-	EXPECT_EQ(received_topic, "test.specific");
+	EXPECT_TRUE(received.load(std::memory_order_acquire));
+	{
+		std::lock_guard<std::mutex> lock(data_mutex);
+		EXPECT_EQ(received_topic, "test.specific");
+	}
+	bus_->unsubscribe(sub_result.unwrap());
 }
 
 TEST_F(PubSubTest, PublisherPublishWithoutDefaultTopic) {
@@ -171,11 +191,11 @@ TEST_F(PubSubTest, SubscriberConstruction) {
 }
 
 TEST_F(PubSubTest, SubscriberSubscribe) {
+	std::atomic<bool> received{false};
 	subscriber sub(bus_);
 
-	bool received = false;
 	auto result = sub.subscribe("test.topic", [&](const message& /* msg */) {
-		received = true;
+		received.store(true, std::memory_order_release);
 		return common::ok();
 	});
 
@@ -190,20 +210,22 @@ TEST_F(PubSubTest, SubscriberSubscribe) {
 	ASSERT_TRUE(pub_result.is_ok());
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(200)));
-	EXPECT_TRUE(received);
+	ASSERT_TRUE(wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(500)));
+	EXPECT_TRUE(received.load(std::memory_order_acquire));
 }
 
 TEST_F(PubSubTest, SubscriberMultipleSubscriptions) {
+	std::atomic<int> count{0};
 	subscriber sub(bus_);
 
-	int count = 0;
 	auto result1 = sub.subscribe("test.topic1", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	auto result2 = sub.subscribe("test.topic2", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 
@@ -219,16 +241,18 @@ TEST_F(PubSubTest, SubscriberMultipleSubscriptions) {
 	bus_->publish(std::move(msg2));
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&count]() { return count >= 2; }, std::chrono::milliseconds(200)));
-	EXPECT_EQ(count, 2);
+	ASSERT_TRUE(wait_for_condition(
+		[&count]() { return count.load(std::memory_order_acquire) >= 2; },
+		std::chrono::milliseconds(500)));
+	EXPECT_EQ(count.load(std::memory_order_acquire), 2);
 }
 
 TEST_F(PubSubTest, SubscriberUnsubscribe) {
+	std::atomic<bool> received{false};
 	subscriber sub(bus_);
 
-	bool received = false;
 	auto result = sub.subscribe("test.topic", [&](const message&) {
-		received = true;
+		received.store(true, std::memory_order_release);
 		return common::ok();
 	});
 	ASSERT_TRUE(result.is_ok());
@@ -247,25 +271,27 @@ TEST_F(PubSubTest, SubscriberUnsubscribe) {
 	bus_->publish(std::move(msg));
 
 	// Verify message is NOT received after unsubscribe
-	bool unexpected = wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(100));
+	bool unexpected = wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(100));
 	EXPECT_FALSE(unexpected) << "Message received after unsubscribe";
-	EXPECT_FALSE(received);
+	EXPECT_FALSE(received.load(std::memory_order_acquire));
 }
 
 TEST_F(PubSubTest, SubscriberUnsubscribeAll) {
+	std::atomic<int> count{0};
 	subscriber sub(bus_);
 
-	int count = 0;
 	sub.subscribe("test.topic1", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	sub.subscribe("test.topic2", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	sub.subscribe("test.topic3", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 
@@ -286,18 +312,20 @@ TEST_F(PubSubTest, SubscriberUnsubscribeAll) {
 	bus_->publish(std::move(msg3));
 
 	// Verify messages are NOT received after unsubscribe_all
-	bool unexpected = wait_for_condition([&count]() { return count > 0; }, std::chrono::milliseconds(100));
+	bool unexpected = wait_for_condition(
+		[&count]() { return count.load(std::memory_order_acquire) > 0; },
+		std::chrono::milliseconds(100));
 	EXPECT_FALSE(unexpected) << "Messages received after unsubscribe_all";
-	EXPECT_EQ(count, 0);
+	EXPECT_EQ(count.load(std::memory_order_acquire), 0);
 }
 
 TEST_F(PubSubTest, SubscriberAutoUnsubscribeOnDestruction) {
-	bool received = false;
+	std::atomic<bool> received{false};
 
 	{
 		subscriber sub(bus_);
 		auto result = sub.subscribe("test.topic", [&](const message&) {
-			received = true;
+			received.store(true, std::memory_order_release);
 			return common::ok();
 		});
 		ASSERT_TRUE(result.is_ok());
@@ -311,22 +339,23 @@ TEST_F(PubSubTest, SubscriberAutoUnsubscribeOnDestruction) {
 	bus_->publish(std::move(msg));
 
 	// Verify message is NOT received after subscriber destruction
-	bool unexpected = wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(100));
+	bool unexpected = wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(100));
 	EXPECT_FALSE(unexpected) << "Message received after subscriber destruction";
-	EXPECT_FALSE(received);
+	EXPECT_FALSE(received.load(std::memory_order_acquire));
 }
 
 TEST_F(PubSubTest, SubscriberWithFilter) {
+	std::atomic<int> high_priority_count{0};
+	std::atomic<int> total_count{0};
 	subscriber sub(bus_);
-
-	int high_priority_count = 0;
-	int total_count = 0;
 
 	// Subscribe with filter - only high priority messages
 	auto result = sub.subscribe(
 		"test.topic",
 		[&](const message&) {
-			high_priority_count++;
+			high_priority_count.fetch_add(1, std::memory_order_acq_rel);
 			return common::ok();
 		},
 		[](const message& msg) {
@@ -337,7 +366,7 @@ TEST_F(PubSubTest, SubscriberWithFilter) {
 
 	// Also subscribe without filter to count total
 	auto result2 = sub.subscribe("test.topic", [&](const message&) {
-		total_count++;
+		total_count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	ASSERT_TRUE(result2.is_ok());
@@ -356,22 +385,29 @@ TEST_F(PubSubTest, SubscriberWithFilter) {
 	bus_->publish(std::move(msg3));
 
 	// Wait for all messages to be delivered
-	ASSERT_TRUE(wait_for_condition([&total_count]() { return total_count >= 3; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&total_count]() { return total_count.load(std::memory_order_acquire) >= 3; },
+		std::chrono::milliseconds(500)));
 
-	EXPECT_EQ(high_priority_count, 1);  // Only high priority message
-	EXPECT_EQ(total_count, 3);          // All messages
+	EXPECT_EQ(high_priority_count.load(std::memory_order_acquire), 1);
+	EXPECT_EQ(total_count.load(std::memory_order_acquire), 3);
 }
 
 TEST_F(PubSubTest, SubscriberWithPriority) {
-	subscriber sub(bus_);
-
+	std::mutex order_mutex;
 	std::vector<int> execution_order;
+	std::atomic<size_t> order_count{0};
+	subscriber sub(bus_);
 
 	// Subscribe with different priorities
 	auto result1 = sub.subscribe(
 		"test.topic",
 		[&](const message&) {
-			execution_order.push_back(1);
+			{
+				std::lock_guard<std::mutex> lock(order_mutex);
+				execution_order.push_back(1);
+			}
+			order_count.fetch_add(1, std::memory_order_release);
 			return common::ok();
 		},
 		nullptr,
@@ -381,7 +417,11 @@ TEST_F(PubSubTest, SubscriberWithPriority) {
 	auto result2 = sub.subscribe(
 		"test.topic",
 		[&](const message&) {
-			execution_order.push_back(2);
+			{
+				std::lock_guard<std::mutex> lock(order_mutex);
+				execution_order.push_back(2);
+			}
+			order_count.fetch_add(1, std::memory_order_release);
 			return common::ok();
 		},
 		nullptr,
@@ -391,7 +431,11 @@ TEST_F(PubSubTest, SubscriberWithPriority) {
 	auto result3 = sub.subscribe(
 		"test.topic",
 		[&](const message&) {
-			execution_order.push_back(3);
+			{
+				std::lock_guard<std::mutex> lock(order_mutex);
+				execution_order.push_back(3);
+			}
+			order_count.fetch_add(1, std::memory_order_release);
 			return common::ok();
 		},
 		nullptr,
@@ -407,9 +451,12 @@ TEST_F(PubSubTest, SubscriberWithPriority) {
 	bus_->publish(std::move(msg));
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&execution_order]() { return execution_order.size() >= 3; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&order_count]() { return order_count.load(std::memory_order_acquire) >= 3; },
+		std::chrono::milliseconds(500)));
 
 	// Verify execution order (highest priority first)
+	std::lock_guard<std::mutex> lock(order_mutex);
 	ASSERT_EQ(execution_order.size(), 3);
 	EXPECT_EQ(execution_order[0], 2);  // Priority 10
 	EXPECT_EQ(execution_order[1], 3);  // Priority 5
@@ -422,14 +469,17 @@ TEST_F(PubSubTest, SubscriberWithPriority) {
 
 TEST_F(PubSubTest, PublisherSubscriberIntegration) {
 	publisher pub(bus_, "test.integration");
+	std::atomic<bool> received{false};
+	std::mutex data_mutex;
+	std::string received_data;
 	subscriber sub(bus_);
 
-	bool received = false;
-	std::string received_data;
-
 	auto sub_result = sub.subscribe("test.integration", [&](const message& msg) {
-		received = true;
-		received_data = msg.metadata().topic;
+		{
+			std::lock_guard<std::mutex> lock(data_mutex);
+			received_data = msg.metadata().topic;
+		}
+		received.store(true, std::memory_order_release);
 		return common::ok();
 	});
 	ASSERT_TRUE(sub_result.is_ok());
@@ -440,9 +490,12 @@ TEST_F(PubSubTest, PublisherSubscriberIntegration) {
 	EXPECT_TRUE(pub_result.is_ok());
 
 	// Wait for delivery
-	ASSERT_TRUE(wait_for_condition([&received]() { return received; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&received]() { return received.load(std::memory_order_acquire); },
+		std::chrono::milliseconds(500)));
 
-	EXPECT_TRUE(received);
+	EXPECT_TRUE(received.load(std::memory_order_acquire));
+	std::lock_guard<std::mutex> lock(data_mutex);
 	EXPECT_EQ(received_data, "test.integration");
 }
 
@@ -450,22 +503,21 @@ TEST_F(PubSubTest, MultiplePublishersAndSubscribers) {
 	publisher pub1(bus_, "topic.1");
 	publisher pub2(bus_, "topic.2");
 
+	std::atomic<int> count1{0};
+	std::atomic<int> count2{0};
 	subscriber sub1(bus_);
 	subscriber sub2(bus_);
 
-	std::atomic<int> count1{0};
-	std::atomic<int> count2{0};
-
 	// sub1 subscribes to topic.1
 	auto result1 = sub1.subscribe("topic.1", [&](const message&) {
-		count1++;
+		count1.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	ASSERT_TRUE(result1.is_ok());
 
 	// sub2 subscribes to topic.2
 	auto result2 = sub2.subscribe("topic.2", [&](const message&) {
-		count2++;
+		count2.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	ASSERT_TRUE(result2.is_ok());
@@ -481,22 +533,22 @@ TEST_F(PubSubTest, MultiplePublishersAndSubscribers) {
 
 	// Wait for delivery
 	ASSERT_TRUE(wait_for_condition([&count1, &count2]() {
-		return count1.load() >= 5 && count2.load() >= 5;
+		return count1.load(std::memory_order_acquire) >= 5 &&
+			   count2.load(std::memory_order_acquire) >= 5;
 	}, std::chrono::milliseconds(500)));
 
-	EXPECT_EQ(count1, 5);
-	EXPECT_EQ(count2, 5);
+	EXPECT_EQ(count1.load(std::memory_order_acquire), 5);
+	EXPECT_EQ(count2.load(std::memory_order_acquire), 5);
 }
 
 TEST_F(PubSubTest, WildcardSubscription) {
 	publisher pub(bus_);
+	std::atomic<int> count{0};
 	subscriber sub(bus_);
-
-	int count = 0;
 
 	// Subscribe with wildcard
 	auto result = sub.subscribe("user.*", [&](const message&) {
-		count++;
+		count.fetch_add(1, std::memory_order_acq_rel);
 		return common::ok();
 	});
 	ASSERT_TRUE(result.is_ok());
@@ -513,7 +565,9 @@ TEST_F(PubSubTest, WildcardSubscription) {
 	pub.publish("order.created", std::move(msg4));
 
 	// Wait for delivery - should receive 3 matching messages (user.*)
-	ASSERT_TRUE(wait_for_condition([&count]() { return count >= 3; }, std::chrono::milliseconds(200)));
+	ASSERT_TRUE(wait_for_condition(
+		[&count]() { return count.load(std::memory_order_acquire) >= 3; },
+		std::chrono::milliseconds(500)));
 
-	EXPECT_EQ(count, 3);  // Only user.* topics
+	EXPECT_EQ(count.load(std::memory_order_acquire), 3);  // Only user.* topics
 }

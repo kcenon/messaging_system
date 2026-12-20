@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <array>
+#include <condition_variable>
+#include <mutex>
 #include <span>
 #include <string_view>
 
@@ -19,6 +21,50 @@ namespace {
 
 constexpr size_t kStackSegmentsCap = 16;
 constexpr size_t kStackBucketsCap = 8;
+
+struct reader_slot {
+	std::atomic<uint64_t> state{0};
+	reader_slot* next{nullptr};
+	char pad[48]{};
+};
+
+struct tls_fast_cache {
+	uint64_t router_id{0};
+	reader_slot* slot{nullptr};
+};
+
+inline thread_local tls_fast_cache tls_fast{};
+
+std::vector<std::pair<uint64_t, reader_slot*>>& tls_extra_slots() {
+	thread_local std::vector<std::pair<uint64_t, reader_slot*>> extra;
+	return extra;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+reader_slot* find_tls_slot_slow(uint64_t router_id) noexcept {
+	for (const auto& entry : tls_extra_slots()) {
+		if (entry.first == router_id) {
+			tls_fast.router_id = router_id;
+			tls_fast.slot = entry.second;
+			return entry.second;
+		}
+	}
+	return nullptr;
+}
+
+reader_slot* find_tls_slot(uint64_t router_id) noexcept {
+	if (tls_fast.router_id == router_id) {
+		return tls_fast.slot;
+	}
+	return find_tls_slot_slow(router_id);
+}
+
+bool is_tls_in_router(uint64_t router_id) noexcept {
+	const reader_slot* slot = find_tls_slot(router_id);
+	return slot != nullptr && slot->state.load(std::memory_order_relaxed) != 0;
+}
 
 struct sv_hash {
 	using is_transparent = void;
@@ -444,13 +490,141 @@ struct topic_router::router_index {
 	size_t wildcard_sub_count{0};
 	std::unordered_map<uint64_t, std::pair<std::string, bool>> id_index;
 
+	// Two-epoch reader drain using lock-free per-thread atomic stores (zero RMWs on route)
+	// so unsubscribe() and clear() fence in-flight callbacks without holding mutex_.
+	uint64_t router_id{next_router_id()};
+	std::atomic<uint64_t> active_epoch{0};
+	std::atomic<reader_slot*> slots_head{nullptr};
+	std::mutex drain_mutex;
+	std::mutex drain_cv_mutex;
+	std::condition_variable drain_cv;
+	std::atomic<uint32_t> drain_waiters{0};
+
+	static uint64_t next_router_id() noexcept {
+		static std::atomic<uint64_t> counter{1};
+		return counter.fetch_add(1, std::memory_order_relaxed);
+	}
+
+	~router_index() {
+		reader_slot* cur = slots_head.load(std::memory_order_acquire);
+		while (cur != nullptr) {
+			reader_slot* nxt = cur->next;
+			delete cur;
+			cur = nxt;
+		}
+	}
+
+#if defined(__GNUC__) || defined(__clang__)
+	__attribute__((noinline))
+#endif
+	reader_slot* get_or_register_slot_slow() {
+		auto& extra = tls_extra_slots();
+		for (const auto& entry : extra) {
+			if (entry.first == router_id) {
+				tls_fast.router_id = router_id;
+				tls_fast.slot = entry.second;
+				return entry.second;
+			}
+		}
+		auto* s = new reader_slot();
+		reader_slot* head = slots_head.load(std::memory_order_relaxed);
+		do {
+			s->next = head;
+		} while (!slots_head.compare_exchange_weak(
+			head, s, std::memory_order_release, std::memory_order_relaxed));
+
+		extra.emplace_back(router_id, s);
+		tls_fast.router_id = router_id;
+		tls_fast.slot = s;
+		return s;
+	}
+
+	reader_slot* get_or_register_slot() {
+		if (tls_fast.router_id == router_id) {
+			return tls_fast.slot;
+		}
+		return get_or_register_slot_slow();
+	}
+
+	class route_pin_guard {
+	public:
+		route_pin_guard() noexcept = default;
+		~route_pin_guard() {
+			release();
+		}
+
+		route_pin_guard(const route_pin_guard&) = delete;
+		route_pin_guard& operator=(const route_pin_guard&) = delete;
+
+		void pin(router_index* idx) {
+			if (idx_ != nullptr) {
+				return;
+			}
+			idx_ = idx;
+			slot_ = idx_->get_or_register_slot();
+			const uint64_t cur_state = slot_->state.load(std::memory_order_relaxed);
+			if (cur_state == 0) {
+				owns_pin_ = true;
+				const uint64_t epoch =
+					(idx_->active_epoch.load(std::memory_order_relaxed) & 1ULL) + 1ULL;
+				slot_->state.store(epoch, std::memory_order_release);
+			}
+		}
+
+		void release() noexcept {
+			if (!owns_pin_) {
+				idx_ = nullptr;
+				return;
+			}
+			slot_->state.store(0, std::memory_order_seq_cst);
+			if (idx_->drain_waiters.load(std::memory_order_seq_cst) > 0) {
+				std::lock_guard<std::mutex> lk(idx_->drain_cv_mutex);
+				idx_->drain_cv.notify_all();
+			}
+			owns_pin_ = false;
+			idx_ = nullptr;
+		}
+
+	private:
+		router_index* idx_{nullptr};
+		reader_slot* slot_{nullptr};
+		bool owns_pin_{false};
+	};
+
+	bool epoch_drained(uint64_t old_epoch) const noexcept {
+		const uint64_t target_state = old_epoch + 1ULL;
+		for (reader_slot* cur = slots_head.load(std::memory_order_acquire);
+			 cur != nullptr;
+			 cur = cur->next) {
+			if (cur->state.load(std::memory_order_acquire) == target_state) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void wait_epoch_drained(uint64_t old_epoch) noexcept {
+		if (epoch_drained(old_epoch)) {
+			return;
+		}
+		drain_waiters.fetch_add(1, std::memory_order_seq_cst);
+		{
+			std::unique_lock<std::mutex> lk(drain_cv_mutex);
+			drain_cv.wait(lk, [this, old_epoch]() {
+				return epoch_drained(old_epoch);
+			});
+		}
+		drain_waiters.fetch_sub(1, std::memory_order_seq_cst);
+	}
+
 	// Cold path: rebuild dirty snapshots under unique_lock (out-of-line to keep hot path small)
 #if defined(__GNUC__) || defined(__clang__)
 	__attribute__((noinline))
 #endif
 	void rebuild_dirty_exact(std::string_view topic,
 							 std::shared_mutex& mtx,
-							 sub_list_ptr& out) {
+							 sub_list_ptr& out,
+							 route_pin_guard& pin_guard) {
 		std::unique_lock lock(mtx);
 		if (auto it = exact_subscriptions.find(topic);
 			it != exact_subscriptions.end() && !it->second.entries.empty()) {
@@ -459,6 +633,9 @@ struct topic_router::router_index {
 					std::make_shared<const std::vector<sub_ptr>>(it->second.entries);
 			}
 			out = it->second.snapshot;
+			if (out && !out->empty()) {
+				pin_guard.pin(this);
+			}
 		}
 	}
 
@@ -467,7 +644,8 @@ struct topic_router::router_index {
 #endif
 	void rebuild_dirty_all(std::string_view topic,
 						   std::shared_mutex& mtx,
-						   bucket_collector& out) {
+						   bucket_collector& out,
+						   route_pin_guard* pin_guard) {
 		out.clear();
 		std::unique_lock lock(mtx);
 		if (auto it = exact_subscriptions.find(topic);
@@ -483,6 +661,9 @@ struct topic_router::router_index {
 			std::vector<std::string_view> topic_heap;
 			auto segs = split_segments_sv(topic, topic_stack, topic_heap);
 			collect_trie_build(&wildcard_root, segs, 0, out);
+		}
+		if (pin_guard != nullptr && !out.empty()) {
+			pin_guard->pin(this);
 		}
 	}
 };
@@ -633,41 +814,60 @@ common::Result<uint64_t> topic_router::subscribe(
 common::VoidResult topic_router::unsubscribe(uint64_t subscription_id) {
 	std::string removed_pattern;
 	subscriber_removed_callback on_removed;
+	const bool reentrant = is_tls_in_router(index_->router_id);
 
-	{
+	auto remove_under_lock = [&](bool flip_epoch, uint64_t& old_epoch) -> bool {
 		std::unique_lock lock(mutex_);
 
 		auto id_it = index_->id_index.find(subscription_id);
-		if (id_it != index_->id_index.end()) {
-			removed_pattern = id_it->second.first;
-			const bool is_wildcard = id_it->second.second;
-			bool removed = false;
+		if (id_it == index_->id_index.end()) {
+			return false;
+		}
 
-			if (!is_wildcard) {
-				auto it = index_->exact_subscriptions.find(std::string_view(removed_pattern));
-				if (it != index_->exact_subscriptions.end()) {
-					removed = it->second.remove_by_id(subscription_id);
-					if (it->second.entries.empty()) {
-						index_->exact_subscriptions.erase(it);
-					}
-				}
-			} else {
-				std::array<std::string_view, kStackSegmentsCap> pat_stack;
-				std::vector<std::string_view> pat_heap;
-				auto segs = split_segments_sv(removed_pattern, pat_stack, pat_heap);
-				remove_from_trie(&index_->wildcard_root, segs, 0, subscription_id, removed);
-				if (removed && index_->wildcard_sub_count > 0) {
-					--index_->wildcard_sub_count;
+		removed_pattern = id_it->second.first;
+		const bool is_wildcard = id_it->second.second;
+		bool removed = false;
+
+		if (!is_wildcard) {
+			auto it = index_->exact_subscriptions.find(std::string_view(removed_pattern));
+			if (it != index_->exact_subscriptions.end()) {
+				removed = it->second.remove_by_id(subscription_id);
+				if (it->second.entries.empty()) {
+					index_->exact_subscriptions.erase(it);
 				}
 			}
-
-			index_->id_index.erase(id_it);
-			on_removed = callbacks_.on_subscriber_removed;
-
-			if (common::logging::is_enabled(common::interfaces::log_level::debug)) {
-				common::logging::log_debug("Subscription removed, id: " +
-					std::to_string(subscription_id) + ", pattern: " + removed_pattern);
+		} else {
+			std::array<std::string_view, kStackSegmentsCap> pat_stack;
+			std::vector<std::string_view> pat_heap;
+			auto segs = split_segments_sv(removed_pattern, pat_stack, pat_heap);
+			remove_from_trie(&index_->wildcard_root, segs, 0, subscription_id, removed);
+			if (removed && index_->wildcard_sub_count > 0) {
+				--index_->wildcard_sub_count;
 			}
+		}
+
+		index_->id_index.erase(id_it);
+		on_removed = callbacks_.on_subscriber_removed;
+
+		if (flip_epoch) {
+			old_epoch = index_->active_epoch.fetch_xor(1ULL, std::memory_order_relaxed) & 1ULL;
+		}
+
+		if (common::logging::is_enabled(common::interfaces::log_level::debug)) {
+			common::logging::log_debug("Subscription removed, id: " +
+				std::to_string(subscription_id) + ", pattern: " + removed_pattern);
+		}
+		return true;
+	};
+
+	if (reentrant) {
+		uint64_t unused_epoch = 0;
+		remove_under_lock(false, unused_epoch);
+	} else {
+		std::lock_guard<std::mutex> drain_lock(index_->drain_mutex);
+		uint64_t old_epoch = 0;
+		if (remove_under_lock(true, old_epoch)) {
+			index_->wait_epoch_drained(old_epoch);
 		}
 	}
 
@@ -706,7 +906,7 @@ std::vector<subscription> topic_router::find_matching_subscriptions(
 		}
 	}
 	if (any_dirty) {
-		index_->rebuild_dirty_all(topic, mutex_, buckets);
+		index_->rebuild_dirty_all(topic, mutex_, buckets, nullptr);
 	}
 
 	std::vector<subscription> matches;
@@ -793,6 +993,7 @@ common::VoidResult topic_router::route(const message& msg) {
 	};
 
 	// Fast path for exact-match-only routing (no bucket_collector or trie setup)
+	router_index::route_pin_guard route_pin;
 	{
 		sub_list_ptr exact_list;
 		bool exact_only = false;
@@ -807,6 +1008,9 @@ common::VoidResult topic_router::route(const message& msg) {
 						exact_dirty = true;
 					} else {
 						exact_list = it->second.snapshot;
+						if (exact_list && !exact_list->empty()) {
+							route_pin.pin(index_.get());
+						}
 					}
 				}
 			}
@@ -814,7 +1018,7 @@ common::VoidResult topic_router::route(const message& msg) {
 
 		if (exact_only) {
 			if (exact_dirty) {
-				index_->rebuild_dirty_exact(topic, mutex_, exact_list);
+				index_->rebuild_dirty_exact(topic, mutex_, exact_list, route_pin);
 			}
 			if (!exact_list || exact_list->empty()) {
 				if (trace_enabled) {
@@ -829,6 +1033,7 @@ common::VoidResult topic_router::route(const message& msg) {
 					" subscribers for topic: " + topic);
 			}
 			dispatch_list(*exact_list);
+			route_pin.release();
 
 			if (!any_matched_filter) {
 				if (trace_enabled) {
@@ -869,10 +1074,14 @@ common::VoidResult topic_router::route(const message& msg) {
 			auto segs = split_segments_sv(topic, topic_stack, topic_heap);
 			collect_trie_read(&index_->wildcard_root, segs, 0, buckets, any_dirty);
 		}
+
+		if (!any_dirty && !buckets.empty()) {
+			route_pin.pin(index_.get());
+		}
 	}
 
 	if (any_dirty) {
-		index_->rebuild_dirty_all(topic, mutex_, buckets);
+		index_->rebuild_dirty_all(topic, mutex_, buckets, &route_pin);
 	}
 
 	if (buckets.empty()) {
@@ -924,6 +1133,7 @@ common::VoidResult topic_router::route(const message& msg) {
 		}
 		dispatch_list(merged);
 	}
+	route_pin.release();
 
 	if (!any_matched_filter) {
 		if (trace_enabled) {
@@ -985,11 +1195,32 @@ std::vector<std::string> topic_router::get_topics() const {
 }
 
 void topic_router::clear() {
-	std::unique_lock lock(mutex_);
-	index_->exact_subscriptions.clear();
-	index_->wildcard_root = trie_node{};
-	index_->wildcard_sub_count = 0;
-	index_->id_index.clear();
+	if (is_tls_in_router(index_->router_id)) {
+		std::unique_lock lock(mutex_);
+		index_->exact_subscriptions.clear();
+		index_->wildcard_root = trie_node{};
+		index_->wildcard_sub_count = 0;
+		index_->id_index.clear();
+		return;
+	}
+
+	std::lock_guard<std::mutex> drain_lock(index_->drain_mutex);
+	uint64_t old_epoch = 0;
+	bool had_entries = false;
+	{
+		std::unique_lock lock(mutex_);
+		had_entries = !index_->id_index.empty();
+		index_->exact_subscriptions.clear();
+		index_->wildcard_root = trie_node{};
+		index_->wildcard_sub_count = 0;
+		index_->id_index.clear();
+		if (had_entries) {
+			old_epoch = index_->active_epoch.fetch_xor(1ULL, std::memory_order_relaxed) & 1ULL;
+		}
+	}
+	if (had_entries) {
+		index_->wait_epoch_drained(old_epoch);
+	}
 }
 
 }  // namespace kcenon::messaging

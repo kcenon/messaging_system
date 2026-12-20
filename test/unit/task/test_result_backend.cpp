@@ -214,6 +214,7 @@ TEST(MemoryResultBackendTest, WaitForResultFailure) {
 	auto wait_result = backend.wait_for_result(task_id, std::chrono::seconds(1));
 	EXPECT_TRUE(wait_result.is_err());
 	EXPECT_NE(wait_result.error().message.find("Task execution failed"), std::string::npos);
+	EXPECT_NE(wait_result.error().message.find("Something went wrong"), std::string::npos);
 
 	future.get();
 }
