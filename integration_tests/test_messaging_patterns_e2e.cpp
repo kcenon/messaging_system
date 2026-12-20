@@ -50,6 +50,16 @@ TEST_F(MessagingPatternsE2ETest, PubSubMultipleSubscribers) {
 	const int num_messages = 100;
 	const std::string topic = "test.pubsub.multi";
 
+	// Strict per-subscriber FIFO delivery order requires a single worker thread
+	// and FIFO queue mode so priority heap ordering and concurrent workers do not reorder messages.
+	auto ordered_backend = std::make_shared<standalone_backend>(1);
+	message_bus_config ordered_config;
+	ordered_config.queue_capacity = 1000;
+	ordered_config.worker_threads = 1;
+	ordered_config.enable_priority_queue = false;
+	auto ordered_bus = std::make_shared<message_bus>(ordered_backend, ordered_config);
+	ASSERT_TRUE(ordered_bus->start().is_ok());
+
 	// Create storage for each subscriber to verify order
 	std::vector<std::vector<message>> received_messages(num_subscribers);
 	std::vector<std::mutex> mutexes(num_subscribers);
@@ -58,7 +68,7 @@ TEST_F(MessagingPatternsE2ETest, PubSubMultipleSubscribers) {
 	// Create subscribers
 	std::vector<std::shared_ptr<subscriber>> subscribers;
 	for (int i = 0; i < num_subscribers; ++i) {
-		auto sub = std::make_shared<subscriber>(bus_);
+		auto sub = std::make_shared<subscriber>(ordered_bus);
 		auto sub_result = sub->subscribe(
 			topic,
 			[i, &received_messages, &mutexes, &counters](const message& msg) -> VoidResult {
@@ -75,7 +85,7 @@ TEST_F(MessagingPatternsE2ETest, PubSubMultipleSubscribers) {
 	}
 
 	// Create publisher
-	auto pub = std::make_shared<publisher>(bus_, topic);
+	auto pub = std::make_shared<publisher>(ordered_bus, topic);
 
 	// Publish messages with sequence numbers in metadata
 	for (int i = 0; i < num_messages; ++i) {
@@ -123,6 +133,9 @@ TEST_F(MessagingPatternsE2ETest, PubSubMultipleSubscribers) {
 				<< "Subscriber " << i << " message order mismatch at position " << j;
 		}
 	}
+
+	subscribers.clear();
+	ordered_bus->stop();
 }
 
 /**

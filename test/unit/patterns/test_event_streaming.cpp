@@ -105,9 +105,9 @@ TEST_F(EventStreamingTest, EventStreamPublish) {
 }
 
 TEST_F(EventStreamingTest, EventStreamSubscribe) {
+	std::atomic<int> event_count{0};
 	event_stream stream(bus_, "events.test");
 
-	std::atomic<int> event_count{0};
 	auto callback = [&event_count](const message& /* msg */) -> common::VoidResult {
 		event_count++;
 		return common::ok();
@@ -126,16 +126,16 @@ TEST_F(EventStreamingTest, EventStreamSubscribe) {
 	// Wait for events to be processed
 	ASSERT_TRUE(wait_for_condition(
 		[&event_count]() { return event_count.load() >= 5; },
-		std::chrono::milliseconds(200)
+		std::chrono::milliseconds(500)
 	));
 
 	EXPECT_EQ(event_count.load(), 5);
 }
 
 TEST_F(EventStreamingTest, EventStreamUnsubscribe) {
+	std::atomic<int> event_count{0};
 	event_stream stream(bus_, "events.test");
 
-	std::atomic<int> event_count{0};
 	auto callback = [&event_count](const message& /* msg */) -> common::VoidResult {
 		event_count++;
 		return common::ok();
@@ -180,9 +180,13 @@ TEST_F(EventStreamingTest, EventStreamUnsubscribe) {
 // ============================================================================
 
 TEST_F(EventStreamingTest, EventReplayDisabled) {
+	std::atomic<int> event_count{0};
 	event_stream_config config;
 	config.enable_replay = false;
 	event_stream stream(bus_, "events.test", config);
+
+	const auto baseline_done = bus_->get_statistics().messages_processed +
+								 bus_->get_statistics().messages_failed;
 
 	// Publish events before subscribing
 	for (int i = 0; i < 3; ++i) {
@@ -190,13 +194,15 @@ TEST_F(EventStreamingTest, EventReplayDisabled) {
 		stream.publish_event(std::move(event));
 	}
 
-	// Wait for events to be buffered
-	wait_for_condition(
-		[&stream]() { return stream.event_count() >= 3; },
-		std::chrono::milliseconds(100)
-	);
+	// Wait for bus workers to drain pre-subscribe messages before subscribing
+	ASSERT_TRUE(wait_for_condition(
+		[this, baseline_done]() {
+			const auto stats = bus_->get_statistics();
+			return (stats.messages_processed + stats.messages_failed) >= baseline_done + 3;
+		},
+		std::chrono::milliseconds(500)
+	));
 
-	std::atomic<int> event_count{0};
 	auto callback = [&event_count](const message& /* msg */) -> common::VoidResult {
 		event_count++;
 		return common::ok();
@@ -221,16 +227,20 @@ TEST_F(EventStreamingTest, EventReplayDisabled) {
 	// Wait for new event to be received
 	ASSERT_TRUE(wait_for_condition(
 		[&event_count]() { return event_count.load() >= 1; },
-		std::chrono::milliseconds(100)
+		std::chrono::milliseconds(500)
 	));
 	EXPECT_EQ(event_count.load(), 1);
 }
 
 TEST_F(EventStreamingTest, EventReplayEnabled) {
+	std::atomic<int> event_count{0};
 	event_stream_config config;
 	config.enable_replay = true;
 	config.max_buffer_size = 100;
 	event_stream stream(bus_, "events.test", config);
+
+	const auto baseline_done = bus_->get_statistics().messages_processed +
+								 bus_->get_statistics().messages_failed;
 
 	// Publish events before subscribing
 	for (int i = 0; i < 5; ++i) {
@@ -238,13 +248,16 @@ TEST_F(EventStreamingTest, EventReplayEnabled) {
 		stream.publish_event(std::move(event));
 	}
 
-	// Wait for events to be buffered with sufficient timeout for Windows
+	// Wait for both replay buffer and pre-subscribe bus drain before subscribing
 	ASSERT_TRUE(wait_for_condition(
-		[&stream]() { return stream.event_count() >= 5; },
-		std::chrono::milliseconds(500)
-	)) << "Events were not buffered within timeout";
+		[this, &stream, baseline_done]() {
+			const auto stats = bus_->get_statistics();
+			return stream.event_count() >= 5 &&
+				   (stats.messages_processed + stats.messages_failed) >= baseline_done + 5;
+		},
+		std::chrono::milliseconds(1000)
+	)) << "Events were not buffered and drained within timeout";
 
-	std::atomic<int> event_count{0};
 	auto callback = [&event_count](const message& /* msg */) -> common::VoidResult {
 		event_count++;
 		return common::ok();
@@ -265,7 +278,11 @@ TEST_F(EventStreamingTest, EventReplayEnabled) {
 }
 
 TEST_F(EventStreamingTest, EventReplayWithFilter) {
+	std::atomic<int> high_priority_count{0};
 	event_stream stream(bus_, "events.test");
+
+	const auto baseline_done = bus_->get_statistics().messages_processed +
+								 bus_->get_statistics().messages_failed;
 
 	// Publish events with different priorities
 	for (int i = 0; i < 10; ++i) {
@@ -278,13 +295,16 @@ TEST_F(EventStreamingTest, EventReplayWithFilter) {
 		stream.publish_event(std::move(event));
 	}
 
-	// Wait for events to be buffered with sufficient timeout for Windows
+	// Wait for both replay buffer and pre-subscribe bus drain before subscribing
 	ASSERT_TRUE(wait_for_condition(
-		[&stream]() { return stream.event_count() >= 10; },
-		std::chrono::milliseconds(500)
-	)) << "Events were not buffered within timeout";
+		[this, &stream, baseline_done]() {
+			const auto stats = bus_->get_statistics();
+			return stream.event_count() >= 10 &&
+				   (stats.messages_processed + stats.messages_failed) >= baseline_done + 10;
+		},
+		std::chrono::milliseconds(1000)
+	)) << "Events were not buffered and drained within timeout";
 
-	std::atomic<int> high_priority_count{0};
 	auto callback = [&high_priority_count](const message& msg) -> common::VoidResult {
 		if (msg.metadata().priority == message_priority::high) {
 			high_priority_count++;

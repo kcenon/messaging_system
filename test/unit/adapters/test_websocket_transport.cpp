@@ -259,14 +259,14 @@ TEST(WebSocketTransportTest, StateHandlerCalled) {
 	config.host = "localhost";
 	config.port = 8080;
 
+	std::atomic<bool> handler_called{false};
+	std::atomic<transport_state> received_state{transport_state::disconnected};
+
 	websocket_transport transport(config);
 
-	std::atomic<bool> handler_called{false};
-	transport_state received_state = transport_state::disconnected;
-
 	transport.set_state_handler([&](transport_state state) {
-		handler_called = true;
-		received_state = state;
+		received_state.store(state, std::memory_order_release);
+		handler_called.store(true, std::memory_order_release);
 	});
 
 	// Try to connect (will fail but should trigger state change)
@@ -276,7 +276,7 @@ TEST(WebSocketTransportTest, StateHandlerCalled) {
 	std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
 	// State handler should have been called at least once
-	EXPECT_TRUE(handler_called.load());
+	EXPECT_TRUE(handler_called.load(std::memory_order_acquire));
 }
 
 #else  // !KCENON_WITH_NETWORK_SYSTEM

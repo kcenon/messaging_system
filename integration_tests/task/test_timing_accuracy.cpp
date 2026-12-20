@@ -498,15 +498,15 @@ TEST_F(TimingAccuracyTest, ScheduleNextExecutionTime) {
  * @brief Verify async result wait times out correctly
  */
 TEST_F(TimingAccuracyTest, TaskResultWaitTiming) {
-	std::atomic<bool> allow_completion{false};
+	auto allow_completion = std::make_shared<std::atomic<bool>>(false);
 
-	system_->register_handler("timing.wait", [&](const tsk::task& t, tsk::task_context& ctx) {
+	system_->register_handler("timing.wait", [allow_completion](const tsk::task& t, tsk::task_context& ctx) {
 		(void)t;
 		(void)ctx;
 
 		// Wait until released (with safety limit)
 		const int max_wait_iterations = 500;  // 5 seconds max
-		for (int i = 0; i < max_wait_iterations && !allow_completion.load(); ++i) {
+		for (int i = 0; i < max_wait_iterations && !allow_completion->load(std::memory_order_acquire); ++i) {
 			std::this_thread::sleep_for(std::chrono::milliseconds{10});
 		}
 
@@ -530,6 +530,7 @@ TEST_F(TimingAccuracyTest, TaskResultWaitTiming) {
 	EXPECT_LE(wait_duration.count(), 200) << "Wait took too long";
 	EXPECT_FALSE(wait_result.is_ok()) << "Should have timed out";
 
-	// Release the task to clean up
-	allow_completion = true;
+	// Release the task and wait for completion before TearDown
+	allow_completion->store(true, std::memory_order_release);
+	EXPECT_TRUE(result.get(std::chrono::seconds{5}).is_ok());
 }
