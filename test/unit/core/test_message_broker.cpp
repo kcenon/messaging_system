@@ -1928,3 +1928,67 @@ TEST_F(MessageBrokerTest, AllTransformStages) {
 	EXPECT_EQ(broker_->transformer_count(transform_stage::on_success), 1);
 	EXPECT_EQ(broker_->transformer_count(transform_stage::on_failure), 1);
 }
+
+TEST_F(MessageBrokerTest, ConcurrentRoutingAndContentRoutingStatsAreRaceFree) {
+	broker_->start();
+
+	std::atomic<uint64_t> topic_hits{0};
+	std::atomic<uint64_t> content_hits{0};
+
+	ASSERT_TRUE(broker_->add_route(
+		"route-fast",
+		"orders.*",
+		[&topic_hits](const message&) {
+			topic_hits.fetch_add(1, std::memory_order_relaxed);
+			return common::ok();
+		},
+		8).is_ok());
+
+	ASSERT_TRUE(broker_->add_content_route(
+		"content-fast",
+		content_filters::metadata_equals("tier", "gold"),
+		[&content_hits](const message&) {
+			content_hits.fetch_add(1, std::memory_order_relaxed);
+			return common::ok();
+		},
+		10).is_ok());
+
+	constexpr int kThreads = 4;
+	constexpr int kIters = 500;
+	std::vector<std::thread> workers;
+	workers.reserve(kThreads);
+
+	for (int t = 0; t < kThreads; ++t) {
+		workers.emplace_back([this]() {
+			message msg("orders.created");
+			msg.metadata().headers["tier"] = "gold";
+			for (int i = 0; i < kIters; ++i) {
+				EXPECT_TRUE(broker_->route(msg).is_ok());
+				EXPECT_TRUE(broker_->route_by_content(msg).is_ok());
+				(void)broker_->get_statistics();
+				(void)broker_->get_route("route-fast");
+				(void)broker_->get_content_route("content-fast");
+			}
+		});
+	}
+
+	for (auto& w : workers) {
+		w.join();
+	}
+
+	const uint64_t expected = static_cast<uint64_t>(kThreads) * kIters;
+	EXPECT_EQ(topic_hits.load(), expected);
+	EXPECT_EQ(content_hits.load(), expected);
+
+	auto r_info = broker_->get_route("route-fast");
+	ASSERT_TRUE(r_info.is_ok());
+	EXPECT_EQ(r_info.unwrap().messages_processed, expected);
+
+	auto c_info = broker_->get_content_route("content-fast");
+	ASSERT_TRUE(c_info.is_ok());
+	EXPECT_EQ(c_info.unwrap().messages_processed, expected);
+
+	auto stats = broker_->get_statistics();
+	EXPECT_EQ(stats.messages_routed, expected);
+	EXPECT_EQ(stats.messages_delivered, expected);
+}

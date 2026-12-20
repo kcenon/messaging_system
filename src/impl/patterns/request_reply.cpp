@@ -1,10 +1,11 @@
 #include <kcenon/messaging/patterns/request_reply.h>
 
 #include <kcenon/messaging/error/messaging_error_category.h>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <random>
-#include <sstream>
-#include <iomanip>
+#include <utility>
 
 namespace kcenon::messaging::patterns {
 
@@ -44,8 +45,8 @@ Result<message> request_reply_handler::request(
 		return Result<message>::err(make_typed_error_code(messaging_error_category::broker_unavailable));
 	}
 
-	// Setup reply subscription if not already done
-	if (reply_subscription_id_ == 0) {
+	// Setup reply subscription if not already done (thread-safe under mutex_)
+	{
 		auto setup_result = setup_reply_subscription();
 		if (setup_result.is_err()) {
 			return Result<message>(setup_result.error());
@@ -202,24 +203,50 @@ void request_reply_handler::handle_request(const message& request) {
 	}
 }
 
+namespace {
+
+uint64_t seed_correlation_rng() {
+	static std::atomic<uint64_t> thread_counter{0};
+	std::random_device rd;
+	uint64_t z = (static_cast<uint64_t>(rd()) << 32) ^ static_cast<uint64_t>(rd());
+	z ^= (thread_counter.fetch_add(1, std::memory_order_relaxed) + 1) * 0x9e3779b97f4a7c15ULL;
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+	z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+	return z ^ (z >> 31);
+}
+
+inline void write_hex64(char* dst, uint64_t v) noexcept {
+	static constexpr char kHex[] = "0123456789abcdef";
+	for (int i = 15; i >= 0; --i) {
+		dst[i] = kHex[v & 0xFU];
+		v >>= 4;
+	}
+}
+
+}  // namespace
+
 std::string request_reply_handler::generate_correlation_id() {
-	static std::random_device rd;
-	static std::mt19937_64 gen(rd());
-	static std::uniform_int_distribution<uint64_t> dis;
+	thread_local std::mt19937_64 gen(seed_correlation_rng());
 
-	auto now = std::chrono::system_clock::now().time_since_epoch().count();
-	auto random = dis(gen);
+	const auto now = static_cast<uint64_t>(
+		std::chrono::system_clock::now().time_since_epoch().count());
+	const uint64_t random = gen();
 
-	std::ostringstream oss;
-	oss << std::hex << std::setfill('0') << std::setw(16) << now
-		<< std::setw(16) << random;
+	std::array<char, 32> buf;
+	write_hex64(buf.data(), now);
+	write_hex64(buf.data() + 16, random);
 
-	return oss.str();
+	return std::string(buf.data(), buf.size());
 }
 
 VoidResult request_reply_handler::setup_reply_subscription() {
 	if (!bus_) {
 		return VoidResult::err(make_typed_error_code(messaging_error_category::broker_unavailable));
+	}
+
+	std::lock_guard lock(mutex_);
+	if (reply_subscription_id_ != 0) {
+		return ok();
 	}
 
 	auto sub_result = bus_->subscribe(
@@ -239,9 +266,13 @@ VoidResult request_reply_handler::setup_reply_subscription() {
 }
 
 void request_reply_handler::cleanup_reply_subscription() {
-	if (reply_subscription_id_ != 0 && bus_) {
-		bus_->unsubscribe(reply_subscription_id_);
-		reply_subscription_id_ = 0;
+	uint64_t sub_id = 0;
+	{
+		std::lock_guard lock(mutex_);
+		sub_id = std::exchange(reply_subscription_id_, 0);
+	}
+	if (sub_id != 0 && bus_) {
+		bus_->unsubscribe(sub_id);
 	}
 }
 

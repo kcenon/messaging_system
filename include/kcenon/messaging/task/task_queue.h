@@ -353,6 +353,8 @@ private:
 
 	// Internal helpers
 	void ensure_queue_exists(const std::string& queue_name);
+	std::optional<task> try_pop_from_queues(
+		const std::vector<std::string>& queue_names);
 	void process_delayed_tasks();
 	bool is_task_cancelled(const std::string& task_id) const;
 	void register_task_tags(const task& t);
@@ -390,6 +392,7 @@ private:
 	// Condition variable for dequeue waiting
 	mutable std::mutex dequeue_mutex_;
 	std::condition_variable dequeue_cv_;
+	uint64_t enqueue_seq_{0};
 };
 
 }  // namespace kcenon::messaging::task

@@ -269,3 +269,33 @@ TEST_F(PriorityQueueTest, SamePriorityHandling) {
 
 	EXPECT_EQ(expected_topics, received_topics);
 }
+
+TEST_F(MessageQueueTest, DequeueMaxTimeoutNoSignedOverflow) {
+	// Pre-populated fast path with milliseconds::max()
+	queue_->enqueue(message("fast.topic"));
+	auto fast_res = queue_->dequeue(std::chrono::milliseconds::max());
+	ASSERT_TRUE(fast_res.is_ok());
+	EXPECT_EQ(fast_res.unwrap().metadata().topic, "fast.topic");
+
+	// Empty queue waiting with milliseconds::max() woken by producer
+	std::thread producer([this]() {
+		std::this_thread::sleep_for(std::chrono::milliseconds(15));
+		queue_->enqueue(message("max.timeout.topic"));
+	});
+
+	auto wait_res = queue_->dequeue(std::chrono::milliseconds::max());
+	producer.join();
+	ASSERT_TRUE(wait_res.is_ok());
+	EXPECT_EQ(wait_res.unwrap().metadata().topic, "max.timeout.topic");
+
+	// Huge finite timeout that would overflow steady_clock::now() + timeout
+	std::thread huge_producer([this]() {
+		std::this_thread::sleep_for(std::chrono::milliseconds(15));
+		queue_->enqueue(message("huge.timeout.topic"));
+	});
+
+	auto huge_res = queue_->dequeue(std::chrono::hours(24LL * 365 * 1000));
+	huge_producer.join();
+	ASSERT_TRUE(huge_res.is_ok());
+	EXPECT_EQ(huge_res.unwrap().metadata().topic, "huge.timeout.topic");
+}

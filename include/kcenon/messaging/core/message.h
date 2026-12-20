@@ -97,6 +97,9 @@ public:
  */
 class message_builder {
 	message msg_;
+	bool needs_reset_{false};
+
+	void ensure_ready();
 
 public:
 	message_builder();

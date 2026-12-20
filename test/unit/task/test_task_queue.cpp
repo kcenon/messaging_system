@@ -600,3 +600,80 @@ TEST(TaskQueueTest, PriorityOrdering) {
 
 	queue.stop();
 }
+
+TEST(TaskQueueTest, TryDequeueNonEmptyAndSkipsCancelled) {
+	task_queue queue;
+	queue.start();
+
+	auto t1 = task_builder("cancelled.first").build().unwrap();
+	auto t2 = task_builder("valid.second").build().unwrap();
+	const std::string t1_id = t1.task_id();
+	const std::string t2_id = t2.task_id();
+
+	ASSERT_TRUE(queue.enqueue(std::move(t1)).is_ok());
+	ASSERT_TRUE(queue.enqueue(std::move(t2)).is_ok());
+	ASSERT_TRUE(queue.cancel(t1_id).is_ok());
+
+	auto res = queue.try_dequeue({"default"});
+	ASSERT_TRUE(res.is_ok());
+	EXPECT_EQ(res.unwrap().task_id(), t2_id);
+
+	// Queue should now be empty
+	auto empty_res = queue.try_dequeue({"default"});
+	EXPECT_TRUE(empty_res.is_err());
+
+	queue.stop();
+}
+
+TEST(TaskQueueTest, DequeueWakesImmediatelyOnEnqueue) {
+	task_queue_config config;
+	config.enable_delayed_queue = false;
+	task_queue queue(config);
+	queue.start();
+
+	std::atomic<bool> consumer_waiting{false};
+	std::thread producer([&]() {
+		while (!consumer_waiting.load(std::memory_order_acquire)) {
+			std::this_thread::yield();
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(15));
+		auto t = task_builder("wake.immediately").build().unwrap();
+		queue.enqueue(std::move(t));
+	});
+
+	consumer_waiting.store(true, std::memory_order_release);
+	const auto start = std::chrono::steady_clock::now();
+	auto res = queue.dequeue({"default"}, std::chrono::milliseconds(5000));
+	const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now() - start);
+
+	producer.join();
+
+	ASSERT_TRUE(res.is_ok());
+	EXPECT_EQ(res.unwrap().task_name(), "wake.immediately");
+	// Must wake promptly on enqueue instead of waiting out long timeout
+	EXPECT_LT(elapsed.count(), 1000);
+
+	queue.stop();
+}
+
+TEST(TaskQueueTest, DequeueMaxTimeoutNoOverflow) {
+	task_queue_config config;
+	config.enable_delayed_queue = false;
+	task_queue queue(config);
+	queue.start();
+
+	std::thread producer([&]() {
+		std::this_thread::sleep_for(std::chrono::milliseconds(15));
+		auto t = task_builder("max.timeout.task").build().unwrap();
+		queue.enqueue(std::move(t));
+	});
+
+	auto res = queue.dequeue({"default"}, std::chrono::milliseconds::max());
+	producer.join();
+
+	ASSERT_TRUE(res.is_ok());
+	EXPECT_EQ(res.unwrap().task_name(), "max.timeout.task");
+
+	queue.stop();
+}

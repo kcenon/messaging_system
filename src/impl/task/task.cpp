@@ -6,28 +6,48 @@
 
 #include <kcenon/messaging/error/messaging_error_category.h>
 
-#include <iomanip>
+#include <array>
+#include <atomic>
 #include <random>
-#include <sstream>
 
 namespace kcenon::messaging::task {
 
 namespace {
 
-std::string generate_unique_id() {
-	static std::random_device rd;
-	static std::mt19937_64 gen(rd());
-	static std::uniform_int_distribution<uint64_t> dis;
+uint64_t seed_task_rng() {
+	static std::atomic<uint64_t> thread_counter{0};
+	std::random_device rd;
+	const uint64_t hi = static_cast<uint64_t>(rd());
+	const uint64_t lo = static_cast<uint64_t>(rd());
+	const uint64_t seq =
+		thread_counter.fetch_add(1, std::memory_order_relaxed) + 1ULL;
+	uint64_t z = ((hi << 32) | lo) ^ (seq * 0x9e3779b97f4a7c15ULL);
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+	z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+	return z ^ (z >> 31);
+}
 
-	auto now = std::chrono::system_clock::now();
-	auto timestamp = std::chrono::duration_cast<std::chrono::microseconds>(
+void write_hex_digits(uint64_t value, char* out, int count) noexcept {
+	static constexpr char kHexDigits[] = "0123456789abcdef";
+	for (int i = count - 1; i >= 0; --i) {
+		out[i] = kHexDigits[value & 0xFULL];
+		value >>= 4;
+	}
+}
+
+std::string generate_unique_id(std::chrono::system_clock::time_point now) {
+	thread_local std::mt19937_64 gen(seed_task_rng());
+
+	const auto timestamp = std::chrono::duration_cast<std::chrono::microseconds>(
 						 now.time_since_epoch())
 						 .count();
 
-	std::ostringstream oss;
-	oss << "task-" << std::hex << std::setfill('0') << std::setw(16) << timestamp
-		<< "-" << std::setw(8) << (dis(gen) & 0xFFFFFFFF);
-	return oss.str();
+	// "task-" (5) + 16 hex timestamp + "-" (1) + 8 hex random = 30 chars
+	std::array<char, 30> buf{'t', 'a', 's', 'k', '-'};
+	write_hex_digits(static_cast<uint64_t>(timestamp), buf.data() + 5, 16);
+	buf[21] = '-';
+	write_hex_digits(gen() & 0xFFFFFFFFULL, buf.data() + 22, 8);
+	return std::string(buf.data(), buf.size());
 }
 
 }  // namespace
@@ -37,14 +57,14 @@ std::string generate_unique_id() {
 // ============================================================================
 
 task::task()
-	: task_id_(generate_task_id()),
-	  created_at_(std::chrono::system_clock::now()) {
+	: created_at_(std::chrono::system_clock::now()) {
+	task_id_ = generate_unique_id(created_at_);
 }
 
 task::task(const std::string& task_name)
-	: task_id_(generate_task_id()),
-	  task_name_(task_name),
+	: task_name_(task_name),
 	  created_at_(std::chrono::system_clock::now()) {
+	task_id_ = generate_unique_id(created_at_);
 }
 
 task::task(const task& other)
@@ -247,7 +267,7 @@ std::chrono::milliseconds task::get_next_retry_delay() const {
 }
 
 std::string task::generate_task_id() {
-	return generate_unique_id();
+	return generate_unique_id(std::chrono::system_clock::now());
 }
 
 namespace {

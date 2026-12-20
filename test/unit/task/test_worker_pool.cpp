@@ -1048,3 +1048,139 @@ TEST(WorkerPoolTest, TaskTimeoutWithRetry) {
 	pool.stop();
 	queue->stop();
 }
+
+TEST(WorkerPoolTest, ConcurrentTasksAtomicStatsAndGracefulShutdown) {
+	task_queue_config qcfg;
+	qcfg.enable_delayed_queue = false;
+	auto queue = std::make_shared<task_queue>(qcfg);
+	queue->start();
+	auto results = std::make_shared<memory_result_backend>();
+
+	worker_config config;
+	config.concurrency = 4;
+	config.poll_interval = std::chrono::milliseconds(10);
+
+	worker_pool pool(queue, results, config);
+
+	constexpr int kTasks = 200;
+	std::atomic<int> completed{0};
+
+	pool.register_handler("fast.batch", [&](const task_t&, task_context&) {
+		completed.fetch_add(1, std::memory_order_relaxed);
+		return cmn::ok(container_module::value_container{});
+	});
+
+	ASSERT_TRUE(pool.start().is_ok());
+
+	for (int i = 0; i < kTasks; ++i) {
+		queue->enqueue(task_builder("fast.batch").build().unwrap());
+	}
+
+	ASSERT_TRUE(wait_for_condition(
+		[&completed]() { return completed.load() >= kTasks; },
+		std::chrono::milliseconds(3000)
+	));
+
+	// Verify graceful shutdown wakes immediately when no tasks are active
+	const auto shutdown_start = std::chrono::steady_clock::now();
+	auto shutdown_res = pool.shutdown_graceful(std::chrono::milliseconds(5000));
+	const auto shutdown_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now() - shutdown_start).count();
+
+	EXPECT_TRUE(shutdown_res.is_ok());
+	EXPECT_LT(shutdown_ms, 2000);
+
+	auto stats = pool.get_statistics();
+	EXPECT_EQ(stats.total_tasks_processed, static_cast<size_t>(kTasks));
+	EXPECT_EQ(stats.total_tasks_succeeded, static_cast<size_t>(kTasks));
+	EXPECT_EQ(stats.total_tasks_failed, 0u);
+
+	queue->stop();
+}
+
+TEST(WorkerPoolTest, SharedDeadlineMonitorHandlesMixedTimeoutsAndExceptions) {
+	task_queue_config qcfg;
+	qcfg.enable_delayed_queue = false;
+	auto queue = std::make_shared<task_queue>(qcfg);
+	queue->start();
+	auto results = std::make_shared<memory_result_backend>();
+
+	worker_config config;
+	config.concurrency = 2;
+	config.poll_interval = std::chrono::milliseconds(10);
+
+	worker_pool pool(queue, results, config);
+
+	pool.register_handler("throw.task", [](const task_t&, task_context&) -> cmn::Result<container_module::value_container> {
+		throw std::runtime_error("boom");
+	});
+	pool.register_handler("short.timeout", [](const task_t&, task_context& ctx) {
+		for (int i = 0; i < 40; ++i) {
+			if (ctx.is_cancelled()) {
+				return cmn::Result<container_module::value_container>(
+					cmn::error_info{-1, "cancelled"});
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		}
+		return cmn::ok(container_module::value_container{});
+	});
+	pool.register_handler("long.ok", [](const task_t&, task_context&) {
+		return cmn::ok(container_module::value_container{});
+	});
+
+	ASSERT_TRUE(pool.start().is_ok());
+
+	auto t_throw = task_builder("throw.task").retries(0).timeout(std::chrono::seconds(60)).build().unwrap();
+	auto t_timeout = task_builder("short.timeout").retries(0).timeout(std::chrono::milliseconds(80)).build().unwrap();
+	auto t_ok = task_builder("long.ok").retries(0).timeout(std::chrono::seconds(60)).build().unwrap();
+
+	const auto id_throw = t_throw.task_id();
+	const auto id_timeout = t_timeout.task_id();
+	const auto id_ok = t_ok.task_id();
+
+	queue->enqueue(std::move(t_throw));
+	queue->enqueue(std::move(t_timeout));
+	queue->enqueue(std::move(t_ok));
+
+	EXPECT_TRUE(results->wait_for_result(id_ok, std::chrono::seconds(3)).is_ok());
+	EXPECT_TRUE(results->wait_for_result(id_throw, std::chrono::seconds(3)).is_err());
+	EXPECT_TRUE(results->wait_for_result(id_timeout, std::chrono::seconds(3)).is_err());
+
+	auto stats = pool.get_statistics();
+	EXPECT_EQ(stats.total_tasks_succeeded, 1u);
+	EXPECT_EQ(stats.total_tasks_failed, 2u);
+	EXPECT_EQ(stats.total_tasks_timed_out, 1u);
+
+	pool.stop();
+	queue->stop();
+}
+
+TEST(WorkerPoolTest, ConcurrentTaskIdGenerationUnique) {
+	constexpr int kThreads = 8;
+	constexpr int kPerThread = 300;
+	std::vector<std::vector<std::string>> ids(kThreads);
+	std::vector<std::thread> threads;
+
+	for (int t = 0; t < kThreads; ++t) {
+		threads.emplace_back([&, t]() {
+			ids[static_cast<size_t>(t)].reserve(kPerThread);
+			for (int i = 0; i < kPerThread; ++i) {
+				task_t item("id.gen");
+				ids[static_cast<size_t>(t)].push_back(item.task_id());
+			}
+		});
+	}
+	for (auto& th : threads) {
+		th.join();
+	}
+
+	std::set<std::string> unique;
+	for (const auto& vec : ids) {
+		for (const auto& id : vec) {
+			EXPECT_EQ(id.rfind("task-", 0), 0u);
+			EXPECT_EQ(id.size(), 30u);
+			EXPECT_TRUE(unique.insert(id).second);
+		}
+	}
+	EXPECT_EQ(unique.size(), static_cast<size_t>(kThreads * kPerThread));
+}
