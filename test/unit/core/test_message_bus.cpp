@@ -908,3 +908,74 @@ TEST(MessageBusIntegrationBackendTest, WorksWithExternalExecutor) {
 	bus->stop();
 	standalone->shutdown();
 }
+
+TEST_F(MessageBusTest, PublishRvalueMovePreservesPayload) {
+	auto start_result = bus_->start();
+	ASSERT_TRUE(start_result.is_ok());
+
+	std::atomic<int> received{0};
+	std::string received_value;
+	std::mutex val_mutex;
+
+	auto sub = bus_->subscribe("move.topic", [&](const message& msg) {
+		auto val = msg.payload().get("payload_key");
+		if (val.has_value()) {
+			std::lock_guard<std::mutex> lock(val_mutex);
+			received_value = container_module::variant_helpers::to_string(
+				val->data, val->type);
+		}
+		received.fetch_add(1, std::memory_order_relaxed);
+		return ::kcenon::common::ok();
+	});
+	ASSERT_TRUE(sub.is_ok());
+
+	message moved_msg("move.topic");
+	moved_msg.payload().set("payload_key", std::string("moved_ok"));
+	ASSERT_TRUE(bus_->publish(std::move(moved_msg)).is_ok());
+
+	ASSERT_TRUE(wait_for_condition(
+		[&received]() { return received.load() >= 1; },
+		std::chrono::milliseconds(500)
+	));
+
+	{
+		std::lock_guard<std::mutex> lock(val_mutex);
+		EXPECT_EQ(received_value, "moved_ok");
+	}
+
+	bus_->stop();
+}
+
+TEST_F(MessageBusTransportTest, HybridModePublishMoveSendsLocalAndRemote) {
+	message_bus_config config;
+	config.queue_capacity = 100;
+	config.worker_threads = 2;
+	config.mode = transport_mode::hybrid;
+	config.transport = mock_transport_;
+
+	auto bus = std::make_unique<message_bus>(backend_, config);
+	ASSERT_TRUE(bus->start().is_ok());
+
+	std::atomic<int> local_received{0};
+	ASSERT_TRUE(bus->subscribe("hybrid.move", [&](const message& msg) {
+		if (msg.metadata().correlation_id == "cid-move-1") {
+			local_received.fetch_add(1, std::memory_order_relaxed);
+		}
+		return ::kcenon::common::ok();
+	}).is_ok());
+
+	message msg("hybrid.move");
+	msg.metadata().correlation_id = "cid-move-1";
+	ASSERT_TRUE(bus->publish(std::move(msg)).is_ok());
+
+	ASSERT_TRUE(wait_for_condition(
+		[&local_received]() { return local_received.load() >= 1; },
+		std::chrono::milliseconds(500)
+	));
+
+	ASSERT_EQ(mock_transport_->get_sent_messages().size(), 1u);
+	EXPECT_EQ(mock_transport_->get_sent_messages()[0].metadata().correlation_id, "cid-move-1");
+	EXPECT_EQ(local_received.load(), 1);
+
+	bus->stop();
+}

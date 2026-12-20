@@ -88,6 +88,7 @@ public:
 
     // Publishing
     common::VoidResult publish(const message& msg);
+    common::VoidResult publish(message&& msg);
     common::VoidResult publish(const std::string& topic, message msg);
 
     // Subscription
@@ -136,6 +137,7 @@ private:
     void handle_remote_message(const message& msg);
     common::VoidResult send_to_remote(const message& msg);
     common::VoidResult route_local(const message& msg);
+    common::VoidResult route_local(message&& msg);
 };
 
 } // namespace kcenon::messaging

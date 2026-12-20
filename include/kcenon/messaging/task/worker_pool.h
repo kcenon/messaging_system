@@ -34,6 +34,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -317,17 +318,36 @@ public:
 	void reset_statistics();
 
 private:
+	struct deadline_entry {
+		std::chrono::steady_clock::time_point deadline;
+		task_context* ctx = nullptr;
+		std::atomic<bool> timed_out{false};
+		bool active = true;
+	};
+
 	// Process a single task (called by task_pool_worker::do_work)
 	bool process_one_task();
 
-	// Task execution
-	common::VoidResult execute_task(task& t, task_context& ctx);
+	// Task execution using already-resolved handler
+	common::VoidResult execute_task(
+		task& t,
+		task_context& ctx,
+		const std::shared_ptr<task_handler_interface>& handler);
+
+	// Shared deadline monitor for soft timeout enforcement
+	void start_deadline_monitor();
+	void stop_deadline_monitor();
+	void deadline_monitor_loop();
+	void register_deadline(deadline_entry* entry);
+	void unregister_deadline(deadline_entry* entry);
 
 	// Find matching handler
 	std::shared_ptr<task_handler_interface> find_handler(const std::string& task_name) const;
 
-	// Update statistics
-	void record_task_completed(bool success, std::chrono::milliseconds duration);
+	// Update statistics (lock-free atomics)
+	void record_task_completed(bool success,
+							   std::chrono::milliseconds duration,
+							   std::chrono::system_clock::time_point completed_at);
 	void record_task_retried();
 	void record_task_timed_out();
 
@@ -355,9 +375,24 @@ private:
 	std::condition_variable shutdown_cv_;
 	mutable std::mutex shutdown_mutex_;
 
-	// Statistics
-	mutable std::mutex stats_mutex_;
-	worker_statistics stats_;
+	// Shared deadline monitor thread
+	std::mutex deadline_mutex_;
+	std::condition_variable deadline_cv_;
+	std::vector<deadline_entry*> active_deadlines_;
+	std::chrono::steady_clock::time_point next_monitor_wakeup_{
+		std::chrono::steady_clock::time_point::max()};
+	bool monitor_stop_{false};
+	std::thread deadline_monitor_thread_;
+
+	// Statistics (atomic for contention-free updates)
+	std::atomic<size_t> total_tasks_processed_{0};
+	std::atomic<size_t> total_tasks_succeeded_{0};
+	std::atomic<size_t> total_tasks_failed_{0};
+	std::atomic<size_t> total_tasks_retried_{0};
+	std::atomic<size_t> total_tasks_timed_out_{0};
+	std::atomic<int64_t> total_execution_time_ms_{0};
+	std::atomic<std::chrono::system_clock::rep> started_at_ticks_{0};
+	std::atomic<std::chrono::system_clock::rep> last_task_at_ticks_{0};
 };
 
 }  // namespace kcenon::messaging::task

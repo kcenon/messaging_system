@@ -80,7 +80,8 @@ task_queue::task_queue(task_queue&& other) noexcept
 	  tag_to_tasks_(std::move(other.tag_to_tasks_)),
 	  running_(other.running_.load()),
 	  stopped_(other.stopped_.load()),
-	  delayed_worker_(std::move(other.delayed_worker_)) {
+	  delayed_worker_(std::move(other.delayed_worker_)),
+	  enqueue_seq_(0) {
 	// Note: task_registry_ removed in Issue #192
 	other.running_.store(false);
 	other.stopped_.store(true);
@@ -98,6 +99,7 @@ task_queue& task_queue::operator=(task_queue&& other) noexcept {
 		running_.store(other.running_.load());
 		stopped_.store(other.stopped_.load());
 		delayed_worker_ = std::move(other.delayed_worker_);
+		enqueue_seq_ = 0;
 		// Note: task_registry_ removed in Issue #192
 
 		other.running_.store(false);
@@ -141,8 +143,11 @@ void task_queue::stop() {
 		return;
 	}
 
-	stopped_.store(true);
-	running_.store(false);
+	{
+		std::lock_guard<std::mutex> lock(dequeue_mutex_);
+		stopped_.store(true);
+		running_.store(false);
+	}
 
 	// Wake up any waiting dequeue operations
 	dequeue_cv_.notify_all();
@@ -196,7 +201,9 @@ common::Result<std::string> task_queue::enqueue(task t) {
 				delayed_worker_->notify_new_task();
 			}
 
-			common::logging::log_trace("Task " + task_id + " added to delayed queue");
+			if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+				common::logging::log_trace("Task " + task_id + " added to delayed queue");
+			}
 			return common::ok(task_id);
 		}
 	}
@@ -207,25 +214,40 @@ common::Result<std::string> task_queue::enqueue(task t) {
 	// Set task state to queued
 	t.set_state(task_state::queued);
 
-	// Ensure queue exists
-	ensure_queue_exists(queue_name);
-
-	// Enqueue task directly (no object slicing - Issue #192)
+	// Ensure queue exists and enqueue task under a single lock acquisition
+	bool stopped_while_enqueuing = false;
 	{
 		std::lock_guard<std::mutex> lock(queues_mutex_);
-		auto it = queues_.find(queue_name);
-		if (it != queues_.end()) {
-			it->second->push(std::move(t));
+		if (!is_running()) {
+			stopped_while_enqueuing = true;
 		} else {
-			return common::Result<std::string>::err(
-				make_typed_error_code(messaging_error_category::queue_empty));
+			auto& q = queues_[queue_name];
+			if (!q) {
+				q = std::make_unique<task_priority_queue>();
+				if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+					common::logging::log_trace("Created queue: " + queue_name);
+				}
+			}
+			q->push(std::move(t));
 		}
 	}
 
-	// Notify waiting dequeue operations
-	dequeue_cv_.notify_all();
+	if (stopped_while_enqueuing) {
+		unregister_task_tags(task_id, t.config().tags);
+		return common::Result<std::string>::err(
+			make_typed_error_code(messaging_error_category::not_running));
+	}
 
-	common::logging::log_trace("Task " + task_id + " enqueued to " + queue_name);
+	// Advance sequence counter and wake one waiting consumer immediately
+	{
+		std::lock_guard<std::mutex> lock(dequeue_mutex_);
+		++enqueue_seq_;
+	}
+	dequeue_cv_.notify_one();
+
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Task " + task_id + " enqueued to " + queue_name);
+	}
 	return common::ok(task_id);
 }
 
@@ -248,6 +270,49 @@ common::Result<std::vector<std::string>> task_queue::enqueue_bulk(
 // Dequeue operations
 // ============================================================================
 
+std::optional<task> task_queue::try_pop_from_queues(
+	const std::vector<std::string>& queue_names) {
+	std::optional<task> popped;
+	std::vector<std::pair<std::string, std::vector<std::string>>> cancelled_items;
+
+	{
+		std::lock_guard<std::mutex> lock(queues_mutex_);
+		for (const auto& queue_name : queue_names) {
+			auto it = queues_.find(queue_name);
+			if (it == queues_.end()) {
+				continue;
+			}
+			while (auto maybe_task = it->second->try_pop()) {
+				task t = std::move(*maybe_task);
+				if (is_task_cancelled(t.task_id())) {
+					cancelled_items.emplace_back(t.task_id(), std::move(t.config().tags));
+					continue;
+				}
+				popped = std::move(t);
+				break;
+			}
+			if (popped.has_value()) {
+				break;
+			}
+		}
+	}
+
+	for (const auto& [tid, tags] : cancelled_items) {
+		unregister_task_tags(tid, tags);
+	}
+
+	if (popped.has_value()) {
+		popped->set_state(task_state::running);
+		popped->set_started_at(std::chrono::system_clock::now());
+		if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+			common::logging::log_trace("Task " + popped->task_id() + " dequeued from " +
+									   popped->config().queue_name);
+		}
+	}
+
+	return popped;
+}
+
 common::Result<task> task_queue::dequeue(
 	const std::vector<std::string>& queue_names,
 	std::chrono::milliseconds timeout) {
@@ -262,53 +327,49 @@ common::Result<task> task_queue::dequeue(
 			make_typed_error_code(messaging_error_category::queue_empty));
 	}
 
-	auto start_time = std::chrono::steady_clock::now();
-	auto remaining_timeout = timeout;
+	if (timeout <= std::chrono::milliseconds::zero()) {
+		return try_dequeue(queue_names);
+	}
 
-	while (remaining_timeout > std::chrono::milliseconds::zero() || timeout == std::chrono::milliseconds::max()) {
-		// Try each queue in order
-		for (const auto& queue_name : queue_names) {
-			std::lock_guard<std::mutex> lock(queues_mutex_);
-			auto it = queues_.find(queue_name);
-			if (it != queues_.end()) {
-				// Direct task dequeue - no object slicing (Issue #192)
-				auto maybe_task = it->second->try_pop();
-				if (maybe_task.has_value()) {
-					task t = std::move(maybe_task.value());
-					const std::string task_id = t.task_id();
-
-					// Check if cancelled
-					if (is_task_cancelled(task_id)) {
-						unregister_task_tags(task_id, t.config().tags);
-						continue;  // Skip cancelled tasks
-					}
-
-					t.set_state(task_state::running);
-					t.set_started_at(std::chrono::system_clock::now());
-
-					common::logging::log_trace("Task " + task_id + " dequeued from " + queue_name);
-					return common::ok(std::move(t));
-				}
-			}
+	bool infinite = (timeout == std::chrono::milliseconds::max());
+	auto deadline = std::chrono::steady_clock::time_point::max();
+	if (!infinite) {
+		const auto now = std::chrono::steady_clock::now();
+		const auto max_remaining = std::chrono::steady_clock::time_point::max() - now;
+		const auto max_ms = std::chrono::duration_cast<std::chrono::milliseconds>(max_remaining);
+		if (timeout >= max_ms) {
+			infinite = true;
+		} else {
+			deadline = now + timeout;
 		}
+	}
 
-		// Wait for new tasks or timeout
+	while (is_running()) {
+		uint64_t observed_seq = 0;
 		{
-			std::unique_lock<std::mutex> lock(dequeue_mutex_);
-			auto wait_time = std::min(remaining_timeout, std::chrono::milliseconds(10));
-			dequeue_cv_.wait_for(lock, wait_time, [this]() {
-				return !is_running();
-			});
+			std::lock_guard<std::mutex> lock(dequeue_mutex_);
+			observed_seq = enqueue_seq_;
 		}
 
-		if (timeout != std::chrono::milliseconds::max()) {
-			auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-				std::chrono::steady_clock::now() - start_time);
-			remaining_timeout = timeout - elapsed;
+		if (auto maybe_task = try_pop_from_queues(queue_names); maybe_task.has_value()) {
+			return common::ok(std::move(*maybe_task));
 		}
 
-		if (!is_running()) {
-			break;
+		std::unique_lock<std::mutex> lock(dequeue_mutex_);
+		auto wake_pred = [this, observed_seq]() {
+			return !is_running() || enqueue_seq_ != observed_seq;
+		};
+
+		if (infinite) {
+			dequeue_cv_.wait(lock, wake_pred);
+		} else {
+			if (!dequeue_cv_.wait_until(lock, deadline, wake_pred)) {
+				lock.unlock();
+				if (auto maybe_task = try_pop_from_queues(queue_names); maybe_task.has_value()) {
+					return common::ok(std::move(*maybe_task));
+				}
+				break;
+			}
 		}
 	}
 
@@ -318,7 +379,22 @@ common::Result<task> task_queue::dequeue(
 
 common::Result<task> task_queue::try_dequeue(
 	const std::vector<std::string>& queue_names) {
-	return dequeue(queue_names, std::chrono::milliseconds::zero());
+	if (!is_running()) {
+		return common::Result<task>::err(
+			make_typed_error_code(messaging_error_category::not_running));
+	}
+
+	if (queue_names.empty()) {
+		return common::Result<task>::err(
+			make_typed_error_code(messaging_error_category::queue_empty));
+	}
+
+	if (auto maybe_task = try_pop_from_queues(queue_names); maybe_task.has_value()) {
+		return common::ok(std::move(*maybe_task));
+	}
+
+	return common::Result<task>::err(
+		make_typed_error_code(messaging_error_category::queue_empty));
 }
 
 // ============================================================================
@@ -334,7 +410,9 @@ common::VoidResult task_queue::cancel(const std::string& task_id) {
 	// Note: Task state will be checked during dequeue (Issue #192)
 	// No need for task_registry_ lookup since we store tasks directly
 
-	common::logging::log_trace("Task " + task_id + " cancelled");
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Task " + task_id + " cancelled");
+	}
 	return common::ok();
 }
 
@@ -353,8 +431,10 @@ common::VoidResult task_queue::cancel_by_tag(const std::string& tag) {
 		cancel(task_id);
 	}
 
-	common::logging::log_trace("Cancelled " + std::to_string(task_ids.size()) +
-							   " tasks with tag: " + tag);
+	if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+		common::logging::log_trace("Cancelled " + std::to_string(task_ids.size()) +
+								   " tasks with tag: " + tag);
+	}
 	return common::ok();
 }
 
@@ -429,7 +509,9 @@ void task_queue::ensure_queue_exists(const std::string& queue_name) {
 	if (queues_.find(queue_name) == queues_.end()) {
 		// Create task priority queue directly (no message_queue - Issue #192)
 		queues_[queue_name] = std::make_unique<task_priority_queue>();
-		common::logging::log_trace("Created queue: " + queue_name);
+		if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+			common::logging::log_trace("Created queue: " + queue_name);
+		}
 	}
 }
 
