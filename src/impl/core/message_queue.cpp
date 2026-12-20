@@ -35,7 +35,9 @@ common::VoidResult message_queue::enqueue(message msg) {
 			if (std::holds_alternative<std::queue<message>>(queue_)) {
 				auto& q = std::get<std::queue<message>>(queue_);
 				if (!q.empty()) {
-					common::logging::log_trace("Queue full, dropping oldest message");
+					if (common::logging::is_enabled(common::interfaces::log_level::trace)) {
+						common::logging::log_trace("Queue full, dropping oldest message");
+					}
 					q.pop();
 				}
 			} else {
@@ -53,6 +55,7 @@ common::VoidResult message_queue::enqueue(message msg) {
 	}
 
 	push_to_queue(std::move(msg));
+	lock.unlock();
 	cv_.notify_one();
 
 	return common::ok();
@@ -61,15 +64,36 @@ common::VoidResult message_queue::enqueue(message msg) {
 common::Result<message> message_queue::dequeue(std::chrono::milliseconds timeout) {
 	std::unique_lock lock(mutex_);
 
-	auto wait_until = std::chrono::steady_clock::now() + timeout;
+	if (stopped_.load()) {
+		return common::Result<message>::err(
+			make_typed_error_code(messaging_error_category::queue_stopped));
+	}
 
-	while (get_queue_size() == 0 && !stopped_.load()) {
+	// Fast path: return immediately without steady_clock::now() or overflow risk
+	if (get_queue_size() == 0) {
+		if (timeout <= std::chrono::milliseconds::zero()) {
+			return common::Result<message>::err(
+				make_typed_error_code(messaging_error_category::queue_empty));
+		}
+
+		auto ready_pred = [this]() {
+			return get_queue_size() > 0 || stopped_.load();
+		};
+
 		if (timeout == std::chrono::milliseconds::max()) {
-			cv_.wait(lock);
+			cv_.wait(lock, ready_pred);
 		} else {
-			if (cv_.wait_until(lock, wait_until) == std::cv_status::timeout) {
-				return common::Result<message>::err(
-					make_typed_error_code(messaging_error_category::queue_empty));
+			const auto now = std::chrono::steady_clock::now();
+			const auto max_remaining = std::chrono::steady_clock::time_point::max() - now;
+			const auto max_ms = std::chrono::duration_cast<std::chrono::milliseconds>(max_remaining);
+			if (timeout >= max_ms) {
+				cv_.wait(lock, ready_pred);
+			} else {
+				const auto wait_until = now + timeout;
+				if (!cv_.wait_until(lock, wait_until, ready_pred)) {
+					return common::Result<message>::err(
+						make_typed_error_code(messaging_error_category::queue_empty));
+				}
 			}
 		}
 	}
