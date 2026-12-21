@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 575" width="840" height="575" role="img" aria-label="Distributed Task Queue Subsystem Architecture">
+  <title>Distributed Task Queue Subsystem Architecture</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#818cf8"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2dd4bf"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c084fc"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="840" height="575" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Distributed Task Queue Subsystem Architecture</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#94a3b8">include/kcenon/messaging/task/ unified facade, priority/delayed queues, workers, and result backend</text>
+  <g class="dg-pill">
+    <rect x="733.3" y="20" width="82.7" height="20" rx="10" fill="#0f172a" stroke="#60a5fa" stroke-width="1"/>
+    <text x="774.7" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#dbeafe" text-anchor="middle">thread_base</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="642.6" y="20" width="82.7" height="20" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1"/>
+    <text x="684.0" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#d1fae5" text-anchor="middle">task_system</text>
+  </g>
+  <line x1="24" y1="66" x2="816" y2="66" stroke="#334155" stroke-width="1"/>
+  <g class="dg-container">
+    <rect x="24" y="78" width="792" height="133" rx="10" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M34,78 h772 a10,10 0 0 1 10,10 v18 h-792 v-18 a10,10 0 0 1 10,-10 z" fill="#312e81" opacity="0.90"/>
+    <line x1="24" y1="106" x2="816" y2="106" stroke="#818cf8" stroke-width="0.8" opacity="0.45"/>
+    <text x="38" y="96.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e0e7ff">Client &amp; Orchestration Facade (task_system)</text>
+  </g>
+  <g class="dg-card">
+    <rect x="38" y="116" width="246.7" height="81" rx="10" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M48,116 h226.7 a10,10 0 0 1 10,10 v18 h-246.7 v-18 a10,10 0 0 1 10,-10 z" fill="#312e81" opacity="0.90"/>
+    <line x1="38" y1="144" x2="284.7" y2="144" stroke="#818cf8" stroke-width="0.8" opacity="0.45"/>
+    <text x="52" y="134.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e0e7ff">task_client</text>
+    <text x="52" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">send() / submit() / cancel()</text>
+    <text x="52" y="176.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">chain() &amp; chord() workflows</text>
+  </g>
+  <g class="dg-card">
+    <rect x="296.7" y="116" width="246.7" height="81" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M306.7,116 h226.7 a10,10 0 0 1 10,10 v18 h-246.7 v-18 a10,10 0 0 1 10,-10 z" fill="#1e3a8a" opacity="0.90"/>
+    <line x1="296.7" y1="144" x2="543.3" y2="144" stroke="#60a5fa" stroke-width="0.8" opacity="0.45"/>
+    <text x="310.7" y="134.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#dbeafe">async_result</text>
+    <text x="310.7" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">is_ready() / progress() / get()</text>
+    <text x="310.7" y="176.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">then() completion callbacks</text>
+  </g>
+  <g class="dg-card">
+    <rect x="555.3" y="116" width="246.7" height="81" rx="10" fill="#042f2e" stroke="#2dd4bf" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M565.3,116 h226.7 a10,10 0 0 1 10,10 v18 h-246.7 v-18 a10,10 0 0 1 10,-10 z" fill="#115e59" opacity="0.90"/>
+    <line x1="555.3" y1="144" x2="802" y2="144" stroke="#2dd4bf" stroke-width="0.8" opacity="0.45"/>
+    <text x="569.3" y="134.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ccfbf1">scheduler &amp; monitor</text>
+    <text x="569.3" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">task_scheduler + cron_parser</text>
+    <text x="569.3" y="176.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">task_monitor stats &amp; events</text>
+  </g>
+  <path d="M 420 211 L 420 227" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+  <g class="dg-container">
+    <rect x="24" y="229" width="792" height="133" rx="10" fill="#042f2e" stroke="#2dd4bf" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M34,229 h772 a10,10 0 0 1 10,10 v18 h-792 v-18 a10,10 0 0 1 10,-10 z" fill="#115e59" opacity="0.90"/>
+    <line x1="24" y1="257" x2="816" y2="257" stroke="#2dd4bf" stroke-width="0.8" opacity="0.45"/>
+    <text x="38" y="247.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ccfbf1">task_queue Storage &amp; Scheduling Engine</text>
+  </g>
+  <g class="dg-card">
+    <rect x="38" y="267" width="376" height="81" rx="10" fill="#042f2e" stroke="#2dd4bf" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M48,267 h356 a10,10 0 0 1 10,10 v18 h-376 v-18 a10,10 0 0 1 10,-10 z" fill="#115e59" opacity="0.90"/>
+    <line x1="38" y1="295" x2="414" y2="295" stroke="#2dd4bf" stroke-width="0.8" opacity="0.45"/>
+    <text x="52" y="285.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ccfbf1">Immediate Priority Queues</text>
+    <text x="52" y="311" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">Named queues: default, high-priority</text>
+    <text x="52" y="327.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">Priority ordering + tag cancel</text>
+  </g>
+  <g class="dg-card">
+    <rect x="426" y="267" width="376" height="81" rx="10" fill="#271a03" stroke="#fbbf24" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M436,267 h356 a10,10 0 0 1 10,10 v18 h-376 v-18 a10,10 0 0 1 10,-10 z" fill="#78350f" opacity="0.90"/>
+    <line x1="426" y1="295" x2="802" y2="295" stroke="#fbbf24" stroke-width="0.8" opacity="0.45"/>
+    <text x="440" y="285.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#fef3c7">Delayed ETA Queue</text>
+    <text x="440" y="311" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">delayed_task_worker (thread_base)</text>
+    <text x="440" y="327.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">Promotes tasks when ETA reached</text>
+  </g>
+  <path d="M 420 362 L 420 378" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+  <g class="dg-container">
+    <rect x="24" y="380" width="792" height="133" rx="10" fill="#022c22" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M34,380 h772 a10,10 0 0 1 10,10 v18 h-792 v-18 a10,10 0 0 1 10,-10 z" fill="#065f46" opacity="0.90"/>
+    <line x1="24" y1="408" x2="816" y2="408" stroke="#34d399" stroke-width="0.8" opacity="0.45"/>
+    <text x="38" y="398.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#d1fae5">Execution &amp; Result Persistence</text>
+  </g>
+  <g class="dg-card">
+    <rect x="38" y="418" width="376" height="81" rx="10" fill="#022c22" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M48,418 h356 a10,10 0 0 1 10,10 v18 h-376 v-18 a10,10 0 0 1 10,-10 z" fill="#065f46" opacity="0.90"/>
+    <line x1="38" y1="446" x2="414" y2="446" stroke="#34d399" stroke-width="0.8" opacity="0.45"/>
+    <text x="52" y="436.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#d1fae5">worker_pool</text>
+    <text x="52" y="462" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">task_pool_worker (thread_base)</text>
+    <text x="52" y="478.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#e2e8f0">task_handler_interface + task_context</text>
+  </g>
+  <g class="dg-card">
+    <rect x="426" y="418" width="376" height="81" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M436,418 h356 a10,10 0 0 1 10,10 v18 h-376 v-18 a10,10 0 0 1 10,-10 z" fill="#334155" opacity="0.90"/>
+    <line x1="426" y1="446" x2="802" y2="446" stroke="#94a3b8" stroke-width="0.8" opacity="0.45"/>
+    <text x="440" y="436.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#f1f5f9">result_backend_interface</text>
+    <text x="440" y="462" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#cbd5e1">memory_result_backend (shared_mutex)</text>
+    <text x="440" y="478.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#cbd5e1">State, result, error &amp; progress</text>
+  </g>
+  <g class="dg-legend">
+    <rect x="24" y="527" width="792" height="32" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <line x1="40" y1="543" x2="66" y2="543" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+    <text x="74" y="546.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#cbd5e1">Task submission, scheduling, and result flow</text>
+  </g>
+</svg>

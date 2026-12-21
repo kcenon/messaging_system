@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-FEAT-001"
+doc_title: "Messaging System 기능"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "FEAT"
+---
+
 # Messaging System 기능
 
 **버전**: 0.1.2
@@ -588,10 +598,10 @@ auto sub_id = result.value();
 
 사용 예제 및 시작 가이드:
 - [빠른 시작 가이드](guides/QUICK_START.md)
-- [패턴 예제](PATTERNS_API.md)
-- [API 레퍼런스](API_REFERENCE.md)
-- [통합 가이드](guides/INTEGRATION.md)
-- [태스크 시스템 아키텍처](task/ARCHITECTURE.md)
+- [패턴 예제](advanced/PATTERNS_API.md)
+- [API 레퍼런스](API_REFERENCE.kr.md)
+- [통합 가이드](integration/README.md)
+- [태스크 시스템 아키텍처](task/ARCHITECTURE.kr.md)
 
 ---
 

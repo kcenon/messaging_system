@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-035"
+doc_title: "Message Broker"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Message Broker
 
 **Version**: 0.2.1
@@ -61,26 +71,10 @@ The `message_broker` is a central message routing component that provides advanc
 
 ### Component Diagram
 
-```
-                    ┌─────────────────────┐
-                    │   message_broker    │
-                    │                     │
-                    │  ┌───────────────┐  │
-                    │  │ Route Manager │  │
-                    │  └───────────────┘  │
-                    │         │           │
-                    │         ▼           │
-                    │  ┌───────────────┐  │
-                    │  │ topic_router  │  │
-                    │  │  (wildcards)  │  │
-                    │  └───────────────┘  │
-                    │         │           │
-                    │         ▼           │
-                    │  ┌───────────────┐  │
-                    │  │  Statistics   │  │
-                    │  └───────────────┘  │
-                    └─────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/message-broker-topic-router-dark.svg">
+  <img src="../assets/diagrams/message-broker-topic-router.svg" alt="Message Broker and Topic Router Architecture">
+</picture>
 
 ### Class Structure
 

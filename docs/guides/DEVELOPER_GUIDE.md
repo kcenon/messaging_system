@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-038"
+doc_title: "Developer Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Developer Guide
 
 ## Quick Start
@@ -17,78 +27,79 @@ Before starting, ensure you have:
 
 ```bash
 # Clone the repository
-git clone <repository-url> messaging_system
+git clone https://github.com/kcenon/messaging_system.git
 cd messaging_system
 
-# Initialize submodules (vcpkg)
-git submodule update --init --recursive
-
-# Install system dependencies
-./scripts/dependency.sh
+# Optional: inspect local sibling ecosystem checkouts or use FetchContent
+./dependency.sh
 ```
 
 ### 2. Build the Project
 
 ```bash
-# Quick build with default settings
-./scripts/build.sh
+# Local sibling checkouts (recommended for multi-repo development)
+cmake --preset dev-local
+cmake --build --preset dev-local
+ctest --test-dir build-local --output-on-failure
 
-# Build with specific options
-./scripts/build.sh --tests --release --parallel 8
+# FetchContent build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMESSAGING_USE_FETCHCONTENT=ON
+cmake --build build --parallel
 
-# Manual CMake build
-mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release \
-         -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build . --parallel
-
-# Or use the vcpkg preset (requires VCPKG_ROOT environment variable)
-cmake --preset vcpkg
-cmake --build --preset vcpkg
+# Isolated build (disables optional network_system & monitoring_system)
+cmake --preset isolated
+cmake --build --preset isolated
+ctest --preset isolated
 ```
 
 ### 3. Your First Application
 
-Create a simple messaging application:
+Create a simple messaging application (see `examples/patterns/pub_sub/example_pub_sub.cpp`):
 
 ```cpp
 // simple_app.cpp
+#include <kcenon/messaging/backends/standalone_backend.h>
 #include <kcenon/messaging/core/message_bus.h>
-#include <kcenon/messaging/services/network/network_service.h>
-#include <iostream>
 
+#include <chrono>
+#include <iostream>
+#include <memory>
+#include <thread>
+
+using namespace kcenon;
 using namespace kcenon::messaging;
 
 int main() {
-    // Initialize message bus
-    core::message_bus_config config;
+    auto backend = std::make_shared<standalone_backend>(4);
+    message_bus_config config;
     config.worker_threads = 4;
-    core::message_bus bus(config);
-    bus.initialize();
 
-    // Subscribe to messages
-    bus.subscribe("greeting", [](const core::message& msg) {
-        std::cout << "Received: " << msg.get_payload().get<std::string>("text") << std::endl;
-        return core::message_status::processed;
+    auto bus = std::make_shared<message_bus>(backend, config);
+    if (!bus->start().is_ok()) {
+        return 1;
+    }
+
+    (void)bus->subscribe("greeting", [](const message& msg) {
+        std::cout << "Received on topic: " << msg.metadata().topic << "\n";
+        return common::ok();
     });
 
-    // Publish a message
-    core::message_payload payload;
-    payload.set("text", "Hello, Messaging System!");
-    bus.publish("greeting", payload);
+    auto built = message_builder()
+        .topic("greeting")
+        .type(message_type::event)
+        .source("developer_guide")
+        .build();
+    if (built.is_ok()) {
+        (void)bus->publish(built.value());
+    }
 
-    // Keep running
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-    bus.shutdown();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    (void)bus->stop();
     return 0;
 }
 ```
 
-Compile and run:
-```bash
-g++ -std=c++20 simple_app.cpp -lmessaging_core -lmessaging_services -o simple_app
-./simple_app
-```
+Link against `MessagingSystem::messaging_system_core` via CMake (`FetchContent` or `add_subdirectory`).
 
 ## Development Setup
 
@@ -101,12 +112,12 @@ g++ -std=c++20 simple_app.cpp -lmessaging_core -lmessaging_services -o simple_ap
 {
     "cmake.configureSettings": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_TOOLCHAIN_FILE": "${workspaceFolder}/vcpkg/scripts/buildsystems/vcpkg.cmake"
+        "MESSAGING_USE_LOCAL_SYSTEMS": "ON"
     },
     "C_Cpp.default.cppStandard": "c++20",
     "C_Cpp.default.includePath": [
-        "${workspaceFolder}/libraries/*/include",
-        "${workspaceFolder}/application_layer/include"
+        "${workspaceFolder}/include",
+        "${workspaceFolder}/src"
     ]
 }
 ```
@@ -162,43 +173,25 @@ choco install \
 
 ```
 messaging_system/
-├── libraries/                  # Core system libraries
-│   ├── container_system/       # Data serialization
-│   ├── database_system/        # Database connectivity
-│   ├── network_system/         # Network communication
-│   ├── thread_system/          # Concurrency primitives
-│   ├── logger_system/          # Logging infrastructure
-│   └── monitoring_system/      # Metrics and monitoring
-├── application_layer/          # Application services
-│   ├── include/               # Public headers
-│   ├── src/                   # Implementation
-│   ├── samples/               # Example applications
-│   ├── tests/                 # Unit and integration tests
-│   └── python_bindings/       # Python API
-├── test/                      # System-wide tests
-├── scripts/                   # Build and utility scripts
-├── cmake/                     # CMake modules
-└── docs/                      # Documentation
+├── include/kcenon/messaging/   # 49 public headers (adapters, backends, collectors, core, di, error, integration, interfaces, patterns, serialization, task, utils)
+├── src/
+│   ├── impl/                   # messaging_system_core C++20 implementation sources
+│   └── modules/                # Optional C++20 module partitions (MESSAGING_BUILD_MODULES=ON)
+├── examples/                   # Pattern, network, integration, and task examples
+├── test/                       # Unit tests, benchmarks, and libFuzzer harnesses
+├── integration_tests/          # Multi-component and task queue E2E tests
+├── scripts/                    # Build, verification, and README lint scripts
+├── cmake/                      # UnifiedDependencies.cmake & CMake helpers
+└── docs/                       # Documentation (SSOT registry in docs/README.md)
 ```
 
 ### Module Organization
 
-Each module follows this structure:
+Each domain module follows this structure:
 ```
-module_name/
-├── include/                   # Public headers
-│   └── module_name/
-│       ├── module.h
-│       └── types.h
-├── src/                       # Implementation
-│   ├── module.cpp
-│   └── internal/
-│       └── helpers.cpp
-├── tests/                     # Module tests
-│   ├── unit/
-│   └── integration/
-├── benchmarks/                # Performance tests
-└── CMakeLists.txt
+include/kcenon/messaging/<domain>/   # Public headers
+src/impl/<domain>/                   # Implementation files
+test/unit/<domain>/                  # Unit tests
 ```
 
 ## Coding Standards
@@ -827,54 +820,16 @@ Basic configuration options:
 -DVCPKG_ROOT=/path/to/vcpkg
 ```
 
-### Creating New Modules
+### Adding New Components
 
-1. Create module structure:
+1. Add public headers under `include/kcenon/messaging/<domain>/`:
 ```bash
-mkdir -p libraries/my_module/{include/my_module,src,tests}
+mkdir -p include/kcenon/messaging/my_module src/impl/my_module test/unit/my_module
 ```
 
-2. Create CMakeLists.txt:
-```cmake
-# libraries/my_module/CMakeLists.txt
-cmake_minimum_required(VERSION 3.16)
-project(my_module)
+2. Add the `.cpp` implementation files to `MESSAGING_CORE_SOURCES` in `CMakeLists.txt` and export new symbols in `src/modules/` if exposing them through `kcenon.messaging`.
 
-# Define library
-add_library(my_module
-    src/implementation.cpp
-)
-
-# Include directories
-target_include_directories(my_module
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-)
-
-# Link dependencies
-target_link_libraries(my_module
-    PUBLIC
-        container_system
-        thread_system
-)
-
-# Set properties
-set_target_properties(my_module PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED ON
-)
-
-# Tests
-if(USE_UNIT_TEST)
-    add_subdirectory(tests)
-endif()
-```
-
-3. Add to main CMakeLists.txt:
-```cmake
-add_subdirectory(libraries/my_module)
-```
+3. Add unit tests under `test/unit/my_module/CMakeLists.txt` and register them in `test/unit/CMakeLists.txt`.
 
 ## Deployment
 

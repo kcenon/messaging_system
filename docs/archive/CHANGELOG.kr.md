@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): 2026년 이전 변경 이력 보관 문서입니다. 최신 변경 이력은 [`../../CHANGELOG.md`](../../../CHANGELOG.md)를 참조하세요.
+
 # Messaging System 변경 이력
 
 이 프로젝트의 모든 주요 변경 사항은 이 파일에 문서화됩니다.

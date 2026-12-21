@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-042"
+doc_title: "Task Module Configuration Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Task Module Configuration Guide
 
 This guide covers all configuration options for the Task module.

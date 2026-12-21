@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-MIGR-002"
+doc_title: "Task 모듈 마이그레이션 가이드"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "MIGR"
+---
+
 # Task 모듈 마이그레이션 가이드
 
 이 가이드는 Task 모듈의 이전 버전이나 다른 작업 큐 시스템에서 마이그레이션하는 데 도움을 줍니다.
@@ -318,8 +328,8 @@ auto task = task_builder("long.task")
 
 ## 관련 문서
 
-- [빠른 시작 가이드](QUICK_START_KO.md)
-- [아키텍처 가이드](ARCHITECTURE_KO.md)
-- [API 레퍼런스](API_REFERENCE_KO.md)
-- [설정 가이드](CONFIGURATION_KO.md)
-- [문제 해결](TROUBLESHOOTING_KO.md)
+- [빠른 시작 가이드](QUICK_START.kr.md)
+- [아키텍처 가이드](ARCHITECTURE.kr.md)
+- [API 레퍼런스](API_REFERENCE.kr.md)
+- [설정 가이드](CONFIGURATION.kr.md)
+- [문제 해결](TROUBLESHOOTING.kr.md)

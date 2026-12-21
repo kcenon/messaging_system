@@ -1,495 +1,191 @@
+---
+doc_id: "MSG-PERF-002"
+doc_title: "Messaging System Performance Benchmarks"
+doc_version: "1.2.0"
+doc_date: "2026-12-20"
+doc_status: "Released"
+project: "messaging_system"
+category: "PERF"
+---
+
 # Messaging System Performance Benchmarks
 
-**Version**: 0.1.1
-**Last Updated**: 2025-12-10
-**Language**: [English] | [한국어](BENCHMARKS_KO.md)
+> **Language:** **English** | [한국어](BENCHMARKS.kr.md)
+
+**Baseline Version**: 1.2.0 (`f8fc2cd`, `#267-#269`)
+**Last Updated**: 2026-12-20
 
 ---
 
 ## Executive Summary
 
-This document provides comprehensive performance benchmarks for the messaging_system, including throughput, latency measurements, and optimization insights.
+This document summarizes reproducible benchmark suites and measured 5-run median results for `messaging_system` (see [Performance Baseline](performance/BASELINE.md) for the full pre/post optimization tables and Tier 0-4 revalidation record).
 
-**Platform**: Apple M1 (8-core) @ 3.2GHz, 16GB RAM, macOS Sonoma
+**Reference Platform**: Apple M1 (8-core, `arm64`), 8 GB RAM, macOS 27.2.1, Apple Clang 21.0.0 (`Release`, `-O3 -DNDEBUG`)
 
-**Key Highlights**:
-- **Message Creation**: ~5M messages/second
-- **Queue Operations**: ~2M operations/second
-- **Topic Routing**: ~500K routes/second
-- **Pub/Sub Throughput**: ~100K messages/second
-- **Request/Reply**: ~50K requests/second (2-way latency)
+**Measured Highlights (5-Run Medians, `BASELINE.md` v1.2.0)**:
+- **Message Creation**: `0.099 us` (`13.56M ops/sec` throughput)
+- **Queue Enqueue / Dequeue**: `0.076 us` / `0.064 us` (`17.31M ops/sec` enqueue throughput)
+- **Topic Routing**: `0.052 us` single subscriber, `0.092 us` wildcard (`25.97M ops/sec` router throughput)
+- **Handler Dispatch**: `7.343 us` (`3.14x` speedup over prior baseline)
+- **Task Queue**: `2.32M ops/sec` enqueue and dequeue throughput
+- **Single Worker (empty task)**: `823K ops/sec` (`823,203 ops/sec`)
+- **Executor Roundtrip Dispatch (4w, 10k jobs)**: `3.869 us` (`3.03M ops/sec` batch dispatch)
 
 ---
 
 ## Table of Contents
 
-1. [Core Performance Metrics](#core-performance-metrics)
+1. [Core Performance Summary](#core-performance-summary)
 2. [Message Creation Benchmarks](#message-creation-benchmarks)
 3. [Queue Performance](#queue-performance)
 4. [Topic Router Performance](#topic-router-performance)
-5. [Pub/Sub Performance](#pubsub-performance)
-6. [Request/Reply Performance](#requestreply-performance)
-7. [Task Module Performance](#task-module-performance)
-8. [Memory Usage](#memory-usage)
-9. [Latency Analysis](#latency-analysis)
-10. [Scalability](#scalability)
-11. [Optimization Insights](#optimization-insights)
+5. [Task Module and Backend Executor Performance](#task-module-and-backend-executor-performance)
+6. [Running Benchmarks](#running-benchmarks)
+7. [Continuous Performance Monitoring](#continuous-performance-monitoring)
+8. [Feature Comparison](#feature-comparison)
 
 ---
 
-## Core Performance Metrics
+## Core Performance Summary
 
-### Reference Performance Metrics
+Measured out-of-tree against Tier 0-4 `main` checkouts (`thread_system` P0-P3 `1e025c97`, `container_system` `6d315e3e`, `network_system` `6cfb13a4`) with `-DMESSAGING_BUILD_BENCHMARKS=ON -DMESSAGING_USE_LOCAL_SYSTEMS=ON`.
 
-Benchmarked on Apple M1 (8-core) @ 3.2GHz, 16GB, macOS Sonoma.
-
-| Metric | Value | Configuration | Notes |
-|--------|-------|---------------|-------|
-| **Message Creation** | ~5M msg/s | message_builder | Lightweight construction |
-| **Queue Enqueue** | ~2M ops/s | Priority queue | Thread-safe operations |
-| **Queue Dequeue** | ~2M ops/s | Priority queue | Lock-based access |
-| **Topic Matching** | ~500K/s | Wildcard patterns | Pattern-based routing |
-| **Pub/Sub Throughput** | ~100K msg/s | End-to-end | Complete message flow |
-| **Request/Reply** | ~50K req/s | Sync over async | Round-trip latency |
-| **Memory per Message** | ~300 bytes | Base overhead | Without payload |
+| Component | Operation | 5-Run Median | Source Target |
+|-----------|-----------|--------------|---------------|
+| **Message** | Basic Creation | `0.099 us` (`13,561,621 ops/sec`) | `bench_message_creation` |
+| **Message Queue** | Enqueue | `0.076 us` (`17,305,155 ops/sec`) | `bench_message_queue` |
+| **Message Queue** | Dequeue | `0.064 us` | `bench_message_queue` |
+| **Topic Router** | Single Subscriber Route | `0.052 us` (`25,973,183 ops/sec`) | `bench_topic_router` |
+| **Topic Router** | Wildcard Route (`*`, `#`) | `0.092 us` | `bench_topic_router` |
+| **Task Worker** | Handler Dispatch | `7.343 us` (`823,203 ops/sec` 1w empty) | `bench_worker_throughput` |
+| **Task Queue** | Enqueue / Dequeue | `2,323,173` / `2,319,652 ops/sec` | `bench_task_queue` |
+| **Standalone Backend** | Executor Roundtrip (4w) | `3.869 us` (`3,029,576 ops/sec` batch) | `standalone_backend` |
 
 ---
 
 ## Message Creation Benchmarks
 
-### Message Builder Performance
+`bench_message_creation` (5-run medians):
 
-**Test Configuration**: 1 million message creations
-
-```cpp
-auto msg = message_builder()
-    .topic("test.topic")
-    .source("benchmark")
-    .type(message_type::event)
-    .priority(message_priority::normal)
-    .build();
-```
-
-| Operation | Time (ns/op) | Throughput | Memory |
-|-----------|--------------|------------|--------|
-| **Empty Message** | 50 ns | ~20M/s | 200 bytes |
-| **With Metadata** | 100 ns | ~10M/s | 300 bytes |
-| **With Payload** | 200 ns | ~5M/s | 500+ bytes |
-| **Full Message** | 300 ns | ~3.3M/s | 1000+ bytes |
-
-**Key Insights**:
-- Message creation is lightweight and efficient
-- Payload serialization dominates cost for large messages
-- Metadata overhead is minimal (~100 bytes)
+| Metric | Prior (`e8422dd`) | Current (`1e025c97` Tier 0-4) | Delta |
+|--------|-------------------|-------------------------------|-------|
+| Basic Message Creation | `0.105 us` | `0.099 us` (`0.000099 ms`) | -5.7% |
+| Message with Metadata | `0.101 us` | `0.094 us` (`0.000094 ms`) | -6.9% |
+| Message with Full Metadata | `0.169 us` | `0.161 us` (`0.000161 ms`) | -4.7% |
+| Message Copy | `0.026 us` | `0.041 us` (`0.000041 ms`) | +57.7% |
+| Message Creation Throughput | `12,652,089 ops/sec` | `13,561,621 ops/sec` | +7.2% |
 
 ---
 
 ## Queue Performance
 
-### Priority Queue Operations
+`bench_message_queue` (5-run medians):
 
-**Test Configuration**: 1 million enqueue/dequeue operations
-
-| Queue Type | Enqueue (ns) | Dequeue (ns) | Throughput |
-|------------|--------------|--------------|------------|
-| **Standard Queue** | 300 ns | 350 ns | ~2.5M ops/s |
-| **Priority Queue** | 500 ns | 550 ns | ~2M ops/s |
-| **Dead Letter Queue** | 400 ns | 450 ns | ~2.2M ops/s |
-
-### Queue Contention Performance
-
-| Producers | Consumers | Throughput | Latency (P99) |
-|-----------|-----------|------------|---------------|
-| 1 | 1 | 2.5M ops/s | 400 ns |
-| 4 | 4 | 1.8M ops/s | 600 ns |
-| 8 | 8 | 1.2M ops/s | 900 ns |
-| 16 | 16 | 800K ops/s | 1.5 μs |
-
-**Key Insights**:
-- Priority queue adds ~200ns overhead for sorting
-- Contention increases with thread count
-- Lock-based implementation provides reliable performance
+| Metric | Prior (`e8422dd`) | Current (`1e025c97` Tier 0-4) | Delta |
+|--------|-------------------|-------------------------------|-------|
+| Queue Enqueue | `0.081 us` | `0.076 us` (`0.000076 ms`) | -6.2% |
+| Queue Dequeue | `0.069 us` | `0.064 us` (`0.000064 ms`) | -7.2% |
+| Priority Queue Enqueue | `0.122 us` | `0.113 us` (`0.000113 ms`) | -7.4% |
+| Queue Enqueue Throughput | `11,762,457 ops/sec` | `17,305,155 ops/sec` | +47.1% |
+| Concurrent Enqueue/Dequeue | -- | `12,837,382 ops/sec` | -- |
 
 ---
 
 ## Topic Router Performance
 
-### Pattern Matching Performance
+`bench_topic_router` (5-run medians):
 
-**Test Configuration**: 1 million topic matches
-
-| Pattern Type | Match Time | Throughput | Example |
-|--------------|------------|------------|---------|
-| **Exact Match** | 100 ns | ~10M/s | `user.created` |
-| **Single Wildcard** | 500 ns | ~2M/s | `user.*` |
-| **Multi-level Wildcard** | 1 μs | ~1M/s | `user.#` |
-| **Complex Pattern** | 2 μs | ~500K/s | `*.user.#` |
-
-### Subscription Count Impact
-
-| Subscribers | Match Time | Throughput | Dispatch Time |
-|-------------|------------|------------|---------------|
-| 1 | 500 ns | 2M/s | 1 μs |
-| 10 | 800 ns | 1.25M/s | 10 μs |
-| 100 | 2 μs | 500K/s | 100 μs |
-| 1000 | 10 μs | 100K/s | 1 ms |
-
-**Key Insights**:
-- Exact matches are fastest
-- Wildcard matching adds overhead
-- Dispatch time scales linearly with subscriber count
+| Metric | Prior (`e8422dd`) | Current (`1e025c97` Tier 0-4) | Delta |
+|--------|-------------------|-------------------------------|-------|
+| Router Subscribe | `0.159 us` | `0.142 us` (`0.000142 ms`) | -10.7% |
+| Route to Single Subscriber | `0.054 us` | `0.052 us` (`0.000052 ms`) | -3.7% |
+| Route with Wildcards | `0.094 us` | `0.092 us` (`0.000092 ms`) | -2.1% |
+| Route to 10 Subscribers | `0.061 us` | `0.059 us` (`0.000059 ms`) | -3.3% |
+| Complex Routing | `0.178 us` | `0.170 us` (`0.000170 ms`) | -4.5% |
+| Router Throughput | `28,161,740 ops/sec` | `25,973,183 ops/sec` | -7.8% |
 
 ---
 
-## Pub/Sub Performance
-
-### End-to-End Throughput
-
-**Test Configuration**: Message bus with backends
-
-| Configuration | Throughput | Latency (P50) | Latency (P99) |
-|--------------|------------|---------------|---------------|
-| **1 Publisher, 1 Subscriber** | 250K msg/s | 2 μs | 10 μs |
-| **1 Publisher, 10 Subscribers** | 150K msg/s | 4 μs | 20 μs |
-| **4 Publishers, 4 Subscribers** | 100K msg/s | 8 μs | 50 μs |
-| **8 Publishers, 8 Subscribers** | 80K msg/s | 10 μs | 100 μs |
-
-### Backend Impact
-
-| Backend | Throughput | Overhead | Notes |
-|---------|------------|----------|-------|
-| **Standalone** | 120K msg/s | Baseline | Internal thread pool |
-| **Integration** | 100K msg/s | +20% | External thread pool |
-| **Mock (Testing)** | 250K msg/s | -50% | No threading overhead |
-
-**Key Insights**:
-- Pub/Sub throughput scales well to 8 threads
-- Multiple subscribers increase dispatch overhead
-- Backend choice affects overall throughput
-
----
-
-## Request/Reply Performance
-
-### Synchronous RPC Latency
-
-**Test Configuration**: Request-reply over message bus
-
-| Payload Size | Latency (P50) | Latency (P99) | Throughput |
-|--------------|---------------|---------------|------------|
-| **Empty** | 10 μs | 50 μs | 100K req/s |
-| **1 KB** | 15 μs | 80 μs | 67K req/s |
-| **10 KB** | 50 μs | 200 μs | 20K req/s |
-| **100 KB** | 500 μs | 2 ms | 2K req/s |
-
-### Concurrent Request Performance
-
-| Concurrent Requests | Throughput | Latency (P99) |
-|-------------------|------------|---------------|
-| 1 | 100K req/s | 50 μs |
-| 10 | 80K req/s | 150 μs |
-| 100 | 50K req/s | 500 μs |
-| 1000 | 20K req/s | 5 ms |
-
-**Key Insights**:
-- Request/reply adds round-trip overhead
-- Payload size significantly impacts latency
-- Concurrent requests scale reasonably well
-
----
-
-## Task Module Performance
-
-The task module provides distributed task queue capabilities with performance benchmarks for each component.
-
-### Task Queue Performance
-
-**Test Configuration**: 100,000 task operations
-
-| Operation | Target | Typical Performance |
-|-----------|--------|---------------------|
-| **Task Enqueue** | > 100K ops/s | ~150K ops/s |
-| **Task Dequeue** | > 50K ops/s | ~80K ops/s |
-| **Priority Enqueue** | > 80K ops/s | ~120K ops/s |
-| **Task Cancellation** | - | ~500K ops/s |
-| **Tag-based Cancel** | - | ~1M ops/s |
-
-### Worker Throughput
-
-**Test Configuration**: Empty task handlers
-
-| Configuration | Target | Typical Performance |
-|---------------|--------|---------------------|
-| **Single Worker (empty)** | > 10K tasks/s | ~15K tasks/s |
-| **4 Workers** | - | ~40K tasks/s |
-| **8 Workers** | - | ~70K tasks/s |
-| **Handler Dispatch** | - | < 1 ms P99 |
-
-### Worker Scalability
-
-| Workers | Throughput | Scaling Factor |
-|---------|------------|----------------|
-| 1 | 15K tasks/s | 1.0x |
-| 2 | 28K tasks/s | 1.87x |
-| 4 | 50K tasks/s | 3.33x |
-| 8 | 80K tasks/s | 5.33x |
-
-### Result Backend Performance
-
-**Test Configuration**: memory_result_backend, 100,000 operations
-
-| Operation | Target | Typical Performance |
-|-----------|--------|---------------------|
-| **Store State** | - | ~500K ops/s |
-| **Store Result** | > 50K ops/s | ~200K ops/s |
-| **Get State** | - | ~1M ops/s |
-| **Get Result** | - | ~500K ops/s |
-| **Progress Update** | - | ~300K ops/s |
-| **Wait for Result** | - | < 1 ms overhead |
-
-### Scheduler Performance
-
-| Operation | Typical Performance |
-|-----------|---------------------|
-| **Add Schedule** | ~50K schedules/s |
-| **Schedule Lookup** | ~500K lookups/s |
-| **Remove Schedule** | ~100K removes/s |
-| **Cron Parsing** | ~100K parses/s |
-| **Next Run Calculation** | ~1M calculations/s |
-
-### Performance Targets Summary
-
-| Metric | Target | Notes |
-|--------|--------|-------|
-| Queue Enqueue | > 100K ops/s | Task queue throughput |
-| Queue Dequeue | > 50K ops/s | With priority support |
-| Worker Throughput | > 10K tasks/s | Empty task execution |
-| Result Store | > 50K ops/s | Memory backend |
-
-**Key Insights**:
-- Task queue performance exceeds targets for typical workloads
-- Worker throughput scales near-linearly up to 4 workers
-- Memory result backend provides excellent performance for single-process deployments
-- Scheduler overhead is minimal for schedule management operations
-
----
-
-## Memory Usage
-
-### Per-Component Memory Overhead
-
-| Component | Base Memory | Per Message | Notes |
-|-----------|-------------|-------------|-------|
-| **Message Bus** | 100 KB | - | Bus infrastructure |
-| **Topic Router** | 50 KB | 100 bytes/sub | Subscription registry |
-| **Message Queue** | 20 KB | - | Queue infrastructure |
-| **Message** | - | 300 bytes | Base overhead |
-| **Payload (container)** | - | Variable | Depends on content |
-| **Backend (standalone)** | 500 KB | - | Thread pool |
-| **Backend (integration)** | 10 KB | - | Minimal overhead |
-
-### Memory Scaling
-
-| Messages in Queue | Memory Usage | Per Message |
-|------------------|--------------|-------------|
-| 1K | 500 KB | 500 bytes |
-| 10K | 4 MB | 400 bytes |
-| 100K | 35 MB | 350 bytes |
-| 1M | 320 MB | 320 bytes |
-
-**Key Insights**:
-- Message overhead decreases with scale
-- Queue capacity should be sized appropriately
-- Memory usage is predictable and linear
-
----
-
-## Latency Analysis
-
-### Latency Distribution (Pub/Sub)
-
-**Test Configuration**: 1 million messages, 1 publisher, 1 subscriber
-
-| Percentile | Latency | Category |
-|-----------|---------|----------|
-| **P50** | 2 μs | Excellent |
-| **P90** | 5 μs | Excellent |
-| **P95** | 10 μs | Good |
-| **P99** | 50 μs | Acceptable |
-| **P99.9** | 200 μs | Fair |
-| **Max** | 2 ms | Rare outlier |
-
-### Latency Breakdown
-
-| Component | Time | Percentage |
-|-----------|------|------------|
-| **Queue Enqueue** | 500 ns | 25% |
-| **Topic Matching** | 500 ns | 25% |
-| **Message Dispatch** | 500 ns | 25% |
-| **Callback Execution** | 500 ns | 25% |
-| **Total** | 2 μs | 100% |
-
-**Key Insights**:
-- Most messages complete within 10 μs
-- Outliers typically due to OS scheduling
-- Latency is consistent and predictable
-
----
-
-## Scalability
-
-### Thread Scaling
-
-| Workers | Throughput | Speedup | Efficiency |
-|---------|------------|---------|------------|
-| 1 | 30K msg/s | 1.0x | 100% |
-| 2 | 58K msg/s | 1.93x | 97% |
-| 4 | 110K msg/s | 3.67x | 92% |
-| 8 | 200K msg/s | 6.67x | 83% |
-| 16 | 300K msg/s | 10.0x | 63% |
-
-### Publisher/Subscriber Scaling
-
-**Fixed Workers (4), Variable Pub/Sub**:
-
-| Publishers | Subscribers | Total Throughput | Per Publisher |
-|------------|-------------|------------------|---------------|
-| 1 | 1 | 100K msg/s | 100K msg/s |
-| 2 | 2 | 180K msg/s | 90K msg/s |
-| 4 | 4 | 320K msg/s | 80K msg/s |
-| 8 | 8 | 560K msg/s | 70K msg/s |
-
-**Key Insights**:
-- Near-linear scaling up to 4 workers
-- Efficiency decreases with more than 8 workers
-- Multiple publishers/subscribers scale well
-
----
-
-## Optimization Insights
-
-### Performance Tuning Recommendations
-
-1. **Queue Configuration**
-   - Use priority queues only when needed (+200ns overhead)
-   - Set appropriate capacity (10K default)
-   - Enable drop-on-full for high-throughput scenarios
-
-2. **Topic Routing**
-   - Prefer exact matches over wildcards
-   - Minimize wildcard complexity
-   - Cache frequently-used patterns
-
-3. **Backend Selection**
-   - Use standalone for simple applications
-   - Use integration for optimal thread pool usage
-   - Match worker count to CPU cores
-
-4. **Message Design**
-   - Keep payloads small (<10KB)
-   - Reuse message objects when possible
-   - Minimize metadata fields
-
-5. **Concurrency**
-   - Match publishers/subscribers to workload
-   - Avoid excessive thread counts (>16)
-   - Use batch operations when available
-
-### Common Bottlenecks
-
-| Bottleneck | Symptom | Solution |
-|-----------|---------|----------|
-| **Queue Overflow** | Messages dropped | Increase capacity or use backpressure |
-| **Topic Contention** | High latency | Reduce wildcard complexity |
-| **Worker Starvation** | Low throughput | Increase worker count |
-| **Memory Pressure** | Slow performance | Reduce message size or implement GC |
+## Task Module and Backend Executor Performance
+
+`bench_worker_throughput`, `bench_task_queue`, `bench_result_backend` (5-run medians):
+
+| Metric | Prior (`e8422dd`) | Current (`1e025c97` Tier 0-4) | Delta |
+|--------|-------------------|-------------------------------|-------|
+| Handler Dispatch | `23.022 us` | `7.343 us` (`0.007343 ms`) | -68.1% (`3.14x`) |
+| Wait For Result | `170.645 us` | `145.699 us` (`0.145699 ms`) | -14.6% (`1.17x`) |
+| Single Worker (empty task) | `883,887 ops/sec` | `823,203 ops/sec` | -6.9% |
+| Worker Scalability (1w) | `665,282 tasks/sec` | `799,592 tasks/sec` | +20.2% |
+| Worker Scalability (2w) | `367,685 tasks/sec` | `799,171 tasks/sec` | +117.4% (`2.17x`) |
+| Worker Scalability (4w) | `396,180 tasks/sec` | `399,597 tasks/sec` | +0.9% |
+| Worker Scalability (8w) | `183,939 tasks/sec` | `209,168 tasks/sec` | +13.7% |
+| Mixed Workload Overall | `102,628 tasks/sec` | `136,306 tasks/sec` | +32.8% |
+| Task Queue Enqueue Throughput | `1,766,475 ops/sec` | `2,323,173 ops/sec` | +31.5% |
+| Task Queue Dequeue Throughput | `1,653,526 ops/sec` | `2,319,652 ops/sec` | +40.3% |
+
+### Standalone Backend Executor (`thread_pool_executor`, 4 Workers)
+
+| Metric | Pre-Optimization (`shared_ptr<promise>`) | Current (Embedded `promise` + P0-P3) | Speedup |
+|--------|------------------------------------------|--------------------------------------|---------|
+| Executor Roundtrip Dispatch (Mean, 10k jobs) | `14.435 us` | `3.869 us` (`0.003869 ms`) | `3.73x` |
+| Executor Batch Dispatch (4w, 50k jobs) | `1,311,308 ops/sec` | `3,029,576 ops/sec` | `2.31x` |
+
+### Verification Status
+
+`171/171` active CTest cases pass (`4` pre-existing `DISABLED_`, `0` failures) in Release (`-O3 -DNDEBUG`), Debug ASan+UBSan, and Debug TSan.
 
 ---
 
 ## Running Benchmarks
 
-### Prerequisites
-
 ```bash
-cmake -B build -DMESSAGING_BUILD_BENCHMARKS=ON
-cmake --build build -j
-```
+cmake -S . -B build_release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DMESSAGING_BUILD_BENCHMARKS=ON \
+  -DMESSAGING_BUILD_TESTS=ON \
+  -DMESSAGING_USE_LOCAL_SYSTEMS=ON \
+  -DKCENON_NETWORK_ENABLE_TLS=OFF
+cmake --build build_release --parallel
 
-### Available Benchmarks
-
-```bash
 # Core messaging benchmarks
-./build/test/benchmarks/bench_message_creation
-./build/test/benchmarks/bench_message_queue
-./build/test/benchmarks/bench_topic_router
-./build/test/benchmarks/bench_pub_sub_throughput
-./build/test/benchmarks/bench_request_reply_latency
+./build_release/test/benchmarks/bench_message_creation
+./build_release/test/benchmarks/bench_message_queue
+./build_release/test/benchmarks/bench_topic_router
+./build_release/test/benchmarks/bench_pub_sub_throughput
+./build_release/test/benchmarks/bench_request_reply_latency
 
 # Task module benchmarks
-./build/test/benchmarks/bench_task_queue
-./build/test/benchmarks/bench_worker_throughput
-./build/test/benchmarks/bench_result_backend
-./build/test/benchmarks/bench_scheduler
-```
-
-### Benchmark Output Format
-
-```
-------------------------------------------------------
-Benchmark: Message Creation
-------------------------------------------------------
-Messages created: 1000000
-Total time: 200.5 ms
-Throughput: 4,987,531 msg/s
-Latency (avg): 200 ns
-Latency (p50): 150 ns
-Latency (p99): 500 ns
-Memory usage: 300 MB
-------------------------------------------------------
+./build_release/test/benchmarks/bench_task_queue
+./build_release/test/benchmarks/bench_worker_throughput
+./build_release/test/benchmarks/bench_result_backend
+./build_release/test/benchmarks/bench_scheduler
 ```
 
 ---
 
 ## Continuous Performance Monitoring
 
-Performance metrics can be collected locally by building and running the benchmark targets (see [Performance Regression workflow](../.github/workflows/perf-regression.yml) for CI A/B checks):
-- Regression detection on every PR
-- Historical performance tracking
-- Platform-specific benchmarks
+The [Performance Regression workflow](../.github/workflows/performance-regression.yml) runs interleaved A/B comparisons of `bench_message_creation`, `bench_message_queue`, and `bench_topic_router` (5 repetitions) against `main` with a 10% regression threshold.
 
-See [CI/CD Performance Tracking](../.github/workflows/benchmarks.yml) for details.
+For full optimization history and raw deltas, see [Performance Baseline](performance/BASELINE.md).
 
 ---
 
-## Comparison with Other Systems
+## Feature Comparison
 
-### Feature Comparison
+| Feature | `messaging_system` | RabbitMQ | Kafka | Redis |
+|---------|--------------------|----------|-------|-------|
+| **In-Process** | Yes | No | No | No |
+| **Persistence** | Optional | Yes | Yes | Optional |
+| **Clustering** | No | Yes | Yes | Yes |
 
-| Feature | messaging_system | RabbitMQ | Kafka | Redis |
-|---------|-----------------|----------|-------|-------|
-| **In-Process** | ✅ | ❌ | ❌ | ❌ |
-| **Persistence** | Optional | ✅ | ✅ | Optional |
-| **Clustering** | ❌ | ✅ | ✅ | ✅ |
-
-**Note**: Cross-broker latency and throughput rows are omitted because this repository does not run side-by-side broker benchmarks against RabbitMQ, Kafka, or Redis. `messaging_system` targets in-process messaging within a single process.
+> Note: Cross-broker latency and throughput numbers are omitted because this repository does not run side-by-side benchmarks against external message brokers; `messaging_system` targets in-process C++20 messaging and task execution.
 
 ---
 
-## Conclusion
+## Related Documentation
 
-The messaging_system provides:
-- **High Performance**: 100K+ msg/s with <10 μs latency
-- **Predictable Behavior**: Consistent performance across loads
-- **Efficient Resource Usage**: <1 MB base overhead
-- **Good Scalability**: Near-linear scaling to 8 workers
-
-For production deployments, we recommend:
-- 4-8 worker threads per message bus
-- Queue capacity of 10K messages
-- Monitoring of P99 latency and throughput
-
----
-
-**Last Updated**: 2025-12-10
-**Platform**: Apple M1 @ 3.2GHz, 16GB RAM, macOS Sonoma
-**Version**: 0.1.1
+- [Performance Baseline](performance/BASELINE.md)
+- [Architecture](ARCHITECTURE.md)
+- [Production Quality](PRODUCTION_QUALITY.md)

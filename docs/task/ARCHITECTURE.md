@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-ARCH-004"
+doc_title: "Task Module Architecture"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "ARCH"
+---
+
 # Task Module Architecture
 
 This document describes the architecture and design of the Task module.
@@ -8,38 +18,10 @@ The Task module provides a distributed task queue system for asynchronous task e
 
 ## System Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                          task_system (Facade)                        │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                      │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────────────┐  │
-│  │ task_client │    │ task_queue  │    │      worker_pool        │  │
-│  │             │───▶│             │───▶│                         │  │
-│  │ Submit API  │    │ Task Store  │    │ ┌─────────────────────┐ │  │
-│  └─────────────┘    └─────────────┘    │ │   task_handler(s)   │ │  │
-│         │                   ▲          │ └─────────────────────┘ │  │
-│         │                   │          │           │             │  │
-│         ▼                   │          │           ▼             │  │
-│  ┌─────────────┐            │          │ ┌─────────────────────┐ │  │
-│  │async_result │            │          │ │   task_context      │ │  │
-│  └─────────────┘            │          │ └─────────────────────┘ │  │
-│         │                   │          └─────────────────────────┘  │
-│         │                   │                      │                │
-│         ▼                   │                      ▼                │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │                     result_backend                           │   │
-│  │                (memory_result_backend)                       │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                                                                      │
-│  ┌──────────────────┐              ┌──────────────────┐            │
-│  │  task_scheduler  │              │   task_monitor   │            │
-│  │                  │              │                  │            │
-│  │ Periodic/Cron    │              │ Stats & Events   │            │
-│  └──────────────────┘              └──────────────────┘            │
-│                                                                      │
-└─────────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/task-queue-architecture-dark.svg">
+  <img src="../assets/diagrams/task-queue-architecture.svg" alt="Distributed Task Queue Subsystem Architecture">
+</picture>
 
 ## Core Components
 
@@ -72,29 +54,7 @@ The `task` class represents a unit of work. It extends the `message` class from 
 
 **Task States:**
 
-```
-                 ┌──────────────────────────────────────────────────┐
-                 │                                                  │
-                 ▼                                                  │
-┌─────────┐   ┌────────┐   ┌─────────┐   ┌───────────┐   ┌─────────┴───┐
-│ PENDING │──▶│ QUEUED │──▶│ RUNNING │──▶│ SUCCEEDED │   │   RETRYING  │
-└─────────┘   └────────┘   └────┬────┘   └───────────┘   └─────────────┘
-                 │              │                              ▲
-                 │              ▼                              │
-                 │        ┌──────────┐                         │
-                 │        │  FAILED  │─────────────────────────┘
-                 │        └────┬─────┘        (if retries left)
-                 │             │
-                 │             ▼ (no retries)
-                 │        ┌──────────┐
-                 │        │  FAILED  │ (terminal)
-                 │        └──────────┘
-                 │
-                 ▼
-           ┌───────────┐        ┌──────────┐
-           │ CANCELLED │        │ EXPIRED  │
-           └───────────┘        └──────────┘
-```
+See the [Task Submission & Retry Lifecycle](#data-flow) diagram below for transitions across `pending`, `queued`, `running`, `succeeded`, `retrying`, `failed`, `cancelled`, and `expired`.
 
 ### 3. task_queue
 
@@ -106,29 +66,9 @@ The `task_queue` manages multiple named queues with priority support.
 - Task cancellation by ID or tag
 - Thread-safe operations
 
-**Data Flow:**
-
-```
-┌──────────────────────────────────────────────────────────┐
-│                       task_queue                          │
-├──────────────────────────────────────────────────────────┤
-│                                                          │
-│   ┌─────────────────────────────────────────────────┐   │
-│   │              Immediate Queues                    │   │
-│   │  ┌─────────┐  ┌─────────┐  ┌─────────────────┐  │   │
-│   │  │ default │  │  high   │  │ custom-queue    │  │   │
-│   │  │ queue   │  │priority │  │                 │  │   │
-│   │  └─────────┘  └─────────┘  └─────────────────┘  │   │
-│   └─────────────────────────────────────────────────┘   │
-│                          ▲                               │
-│                          │ (when ETA reached)           │
-│   ┌─────────────────────────────────────────────────┐   │
-│   │              Delayed Queue                       │   │
-│   │  Tasks waiting for their scheduled time          │   │
-│   └─────────────────────────────────────────────────┘   │
-│                                                          │
-└──────────────────────────────────────────────────────────┘
-```
+**Queue Organization:**
+- **Immediate Queues**: Per-name priority queues (`default`, `high-priority`, custom queues).
+- **Delayed Queue**: Holds tasks with a future `eta` / `countdown` and promotes them to immediate queues via `delayed_task_worker` once due.
 
 ### 4. worker_pool
 
@@ -143,45 +83,10 @@ The `worker_pool` executes tasks using a thread pool.
 
 **Execution Flow:**
 
-```
-┌────────────────────────────────────────────────────────────────┐
-│                         worker_pool                             │
-├────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐          │
-│   │Worker 1 │  │Worker 2 │  │Worker 3 │  │Worker N │          │
-│   └────┬────┘  └────┬────┘  └────┬────┘  └────┬────┘          │
-│        │            │            │            │                │
-│        └────────────┴─────┬──────┴────────────┘                │
-│                           │                                    │
-│                           ▼                                    │
-│                  ┌────────────────┐                            │
-│                  │ Dequeue Task   │◀───── task_queue           │
-│                  └───────┬────────┘                            │
-│                          │                                     │
-│                          ▼                                     │
-│                  ┌────────────────┐                            │
-│                  │ Find Handler   │                            │
-│                  └───────┬────────┘                            │
-│                          │                                     │
-│                          ▼                                     │
-│                  ┌────────────────┐                            │
-│                  │ Execute Task   │                            │
-│                  └───────┬────────┘                            │
-│                          │                                     │
-│              ┌───────────┼───────────┐                         │
-│              ▼           ▼           ▼                         │
-│         ┌────────┐  ┌────────┐  ┌────────┐                    │
-│         │Success │  │ Retry  │  │ Failed │                    │
-│         └───┬────┘  └───┬────┘  └───┬────┘                    │
-│             │           │           │                          │
-│             └───────────┴───────────┘                          │
-│                         │                                      │
-│                         ▼                                      │
-│                  result_backend                                │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/worker-pool-architecture-dark.svg">
+  <img src="../assets/diagrams/worker-pool-architecture.svg" alt="Worker Pool Execution and Result Storage Pipeline">
+</picture>
 
 ### 5. task_handler
 
@@ -287,34 +192,8 @@ The `task_scheduler` manages periodic and cron-based task execution.
 - Periodic: Fixed interval (e.g., every 5 minutes)
 - Cron: Cron expression (e.g., "0 3 * * *" for daily at 3 AM)
 
-```
-┌────────────────────────────────────────┐
-│            task_scheduler               │
-├────────────────────────────────────────┤
-│                                         │
-│  ┌───────────────────────────────────┐ │
-│  │         Schedule Registry          │ │
-│  │                                    │ │
-│  │  ┌────────────────────────────┐   │ │
-│  │  │ cleanup-job (periodic: 5m) │   │ │
-│  │  ├────────────────────────────┤   │ │
-│  │  │ daily-report (cron: 0 3 *) │   │ │
-│  │  ├────────────────────────────┤   │ │
-│  │  │ weekly-summary (cron: ...)  │   │ │
-│  │  └────────────────────────────┘   │ │
-│  └───────────────────────────────────┘ │
-│                    │                    │
-│                    ▼                    │
-│           ┌────────────────┐           │
-│           │ Scheduler Loop │           │
-│           │ (check times)  │           │
-│           └───────┬────────┘           │
-│                   │                    │
-│                   ▼                    │
-│            task_client.send()          │
-│                                         │
-└────────────────────────────────────────┘
-```
+- **Schedule Registry**: Stores named periodic entries (e.g. `cleanup-job` every 5m) and cron entries (e.g. `daily-report` at `0 3 * * *`).
+- **Scheduler Loop (`scheduler_worker`)**: Evaluates due entries and dispatches tasks through `task_client.send()`.
 
 ### 10. task_monitor
 
@@ -328,66 +207,16 @@ The `task_monitor` provides observability into the system.
 
 ## Data Flow
 
-### Task Submission Flow
+### Task Submission & Retry Lifecycle
 
-```
-1. Client creates task with payload
-         │
-         ▼
-2. task_client.send(task)
-         │
-         ▼
-3. task_queue.enqueue(task)
-   - Assign task_id if not set
-   - Check for delayed execution (ETA)
-   - Add to appropriate queue
-         │
-         ▼
-4. async_result returned to client
-         │
-         ▼
-5. Worker dequeues task
-         │
-         ▼
-6. Worker finds matching handler
-         │
-         ▼
-7. Handler executes with task_context
-         │
-         ▼
-8. Result stored in result_backend
-         │
-         ▼
-9. async_result.get() returns result
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/task-submission-retry-flow-dark.svg">
+  <img src="../assets/diagrams/task-submission-retry-flow.svg" alt="Task Submission and Retry Lifecycle State Machine">
+</picture>
 
-### Retry Flow
-
-```
-1. Task execution fails
-         │
-         ▼
-2. Check retry policy
-   - attempts < max_retries?
-         │
-    ┌────┴────┐
-    │         │
-   Yes        No
-    │         │
-    ▼         ▼
-3a. Calculate   3b. Mark as
-    retry delay     FAILED
-    │               │
-    ▼               ▼
-4a. Set state   4b. Store error
-    to RETRYING     in backend
-    │
-    ▼
-5a. Re-queue with delay
-    │
-    ▼
-6a. Worker picks up again
-```
+1. **Submit**: Client builds a `task` with `task_builder` and calls `task_client.send(task)`, which enqueues into `task_queue` (assigning `task_id` and handling immediate vs delayed ETA placement) and returns an `async_result`.
+2. **Execute**: A `task_pool_worker` dequeues the task, matches `task_name` to a registered handler, and executes it with `task_context`.
+3. **Complete or Retry**: On `common::ok(...)`, the worker writes the result to `result_backend` (`SUCCEEDED`) and unblocks `async_result.get()`. On failure, if `attempt < max_retries`, state becomes `RETRYING` and the task re-enters `task_queue` after exponential backoff (`retry_delay * backoff^attempt`); otherwise it transitions to terminal `FAILED`.
 
 ## Thread Safety
 

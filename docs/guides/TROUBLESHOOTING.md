@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-040"
+doc_title: "Troubleshooting Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Troubleshooting Guide
 
 ## Table of Contents

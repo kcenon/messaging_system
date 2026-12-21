@@ -141,6 +141,22 @@ class ReadmeLintTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SCRIPT), str(bad)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
 
+    def test_local_diagram_svg(self):
+        diag = self.root / "docs/assets/diagrams/ecosystem-self.svg"
+        diag.parent.mkdir(parents=True, exist_ok=True)
+        diag.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+        dark = self.root / "docs/assets/diagrams/ecosystem-self-dark.svg"
+        dark.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+        pic = (
+            "<picture>\n"
+            '  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">\n'
+            '  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="Ecosystem topology">\n'
+            "</picture>"
+        )
+        self.assertPasses(pic)
+        self.assertPasses("![Diagram](docs/assets/diagrams/ecosystem-self.svg)")
+        self.assertFails("![Missing](docs/assets/diagrams/missing.svg)", "existing repository workflow")
+
 
 if __name__ == "__main__":
     unittest.main()

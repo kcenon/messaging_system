@@ -1,32 +1,10 @@
-# Architecture
+> **Deprecated / Archived** (2026-12-21): Superseded monorepo-era architecture draft; see [`docs/ARCHITECTURE.md`](../../ARCHITECTURE.md).
 
-Technical architecture and system design of the high-performance C++20 distributed messaging framework.
+# System Architecture
 
 ## Overview
 
 The Messaging System is a high-performance, distributed messaging framework built on C++20 with a focus on production readiness, scalability, and real-time performance. The system employs a layered architecture with lock-free components, SIMD optimizations, and comprehensive service integration.
-
-## Related Documentation
-
-### Ecosystem Documentation
-- **[Ecosystem Integration](./ECOSYSTEM.md)** - Position in the 14-repository kcenon ecosystem and dependency map
-- **[kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)** - Canonical Tier 0-6 hierarchy and version matrix
-
-### Component-Specific Architecture
-- **[Common System](https://github.com/kcenon/common_system)** (Tier 0) - Foundation interfaces (`Result<T>`, `ILogger`, `IExecutor`)
-- **[Thread System](https://github.com/kcenon/thread_system)** (Tier 1) - Thread pools, DAG scheduling, and lock-free queues
-- **[Logger System](https://github.com/kcenon/logger_system)** (Tier 2) - Asynchronous logging pipeline design
-- **[Monitoring System](https://github.com/kcenon/monitoring_system)** (Tier 3) - Real-time metrics collection
-
-### Module Documentation
-- **[Container System](https://github.com/kcenon/container_system)** (Tier 1) - Type-safe data containers and serialization
-- **[Database System](https://github.com/kcenon/database_system)** (Tier 3) - Multi-backend DAL with built-in connection pooling
-- **[Network System](https://github.com/kcenon/network_system)** (Tier 4) - Zero-Asio C++20 networking (TCP/TLS, UDP/DTLS, QUIC, HTTP/1-3, WebSocket, gRPC)
-
-### Integration Guides
-- **[Performance Guide](./PERFORMANCE.md)** - Performance characteristics and optimization
-- **[Design Patterns](./DESIGN_PATTERNS.md)** - Architectural patterns and best practices
-- **[Sample Applications](../application_layer/samples/SAMPLES_README.md)** - Production examples and integration patterns
 
 ## Architectural Principles
 
