@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1026.8 356" width="1026.8" height="356" role="img" aria-label="Task Submission &amp; Retry Lifecycle State Machine">
+  <title>Task Submission &amp; Retry Lifecycle State Machine</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1026.8" height="356" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Task Submission &amp; Retry Lifecycle State Machine</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#64748b">task_state transitions from client submission through execution, retry backoff, and terminal states</text>
+  <g class="dg-pill">
+    <rect x="934.4" y="20" width="68.4" height="20" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="968.6" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#065f46" text-anchor="middle">Lifecycle</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="849.6" y="20" width="76.8" height="20" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="888.0" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#1e40af" text-anchor="middle">task_state</text>
+  </g>
+  <line x1="24" y1="66" x2="1002.8" y2="66" stroke="#e2e8f0" stroke-width="1"/>
+  <g class="dg-card">
+    <rect x="30" y="96" width="144.2" height="50" rx="25" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="102.1" y="119" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#334155" text-anchor="middle">PENDING</text>
+    <text x="102.1" y="134" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">task_builder::build()</text>
+  </g>
+  <g class="dg-card">
+    <rect x="294.2" y="96" width="150.7" height="50" rx="25" fill="#eef2ff" stroke="#6366f1" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="369.5" y="119" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3730a3" text-anchor="middle">QUEUED</text>
+    <text x="369.5" y="134" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">task_queue::enqueue()</text>
+  </g>
+  <g class="dg-card">
+    <rect x="573.0" y="96" width="145.0" height="50" rx="25" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="645.5" y="119" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">RUNNING</text>
+    <text x="645.5" y="134" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">worker_pool executes</text>
+  </g>
+  <g class="dg-card">
+    <rect x="846.1" y="96" width="150.7" height="50" rx="25" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="921.5" y="119" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#065f46" text-anchor="middle">SUCCEEDED</text>
+    <text x="921.5" y="134" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">result_backend stored</text>
+  </g>
+  <g class="dg-card">
+    <rect x="304.5" y="220" width="130" height="50" rx="25" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="369.5" y="243" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#92400e" text-anchor="middle">CANCELLED</text>
+    <text x="369.5" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">cancel by ID / tag</text>
+  </g>
+  <g class="dg-card">
+    <rect x="564.8" y="220" width="161.3" height="50" rx="25" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="645.5" y="243" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#92400e" text-anchor="middle">RETRYING</text>
+    <text x="645.5" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">exponential backoff ETA</text>
+  </g>
+  <g class="dg-card">
+    <rect x="856.5" y="220" width="130" height="50" rx="25" fill="#fff1f2" stroke="#f43f5e" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="921.5" y="243" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#9f1239" text-anchor="middle">FAILED</text>
+    <text x="921.5" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">retries exhausted</text>
+  </g>
+  <g class="dg-card">
+    <rect x="37.1" y="220" width="130" height="50" rx="25" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="102.1" y="243" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#334155" text-anchor="middle">EXPIRED</text>
+    <text x="102.1" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.2" fill="#475569" text-anchor="middle">deadline exceeded</text>
+  </g>
+  <path d="M 174.2 121 L 292.2 121" fill="none" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <g class="dg-edge-label">
+    <rect x="178.2" y="112" width="110" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="233.2" y="124.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#4f46e5" text-anchor="middle">task_client.send()</text>
+  </g>
+  <path d="M 444.8 121 L 571.0 121" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-edge-label">
+    <rect x="462.5" y="112" width="90.8" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="507.9" y="124.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#2563eb" text-anchor="middle">worker dequeue</text>
+  </g>
+  <path d="M 718.0 121 L 844.1 121" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+  <g class="dg-edge-label">
+    <rect x="742.1" y="112" width="78" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="781.1" y="124.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#059669" text-anchor="middle">common::ok()</text>
+  </g>
+  <path d="M 645.5 146 L 645.5 218" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <g class="dg-edge-label">
+    <rect x="600.9" y="173" width="89.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="645.5" y="185.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#d97706" text-anchor="middle">attempts &lt; max</text>
+  </g>
+  <path d="M 564.8 245 L 369.5 245 L 369.5 148" fill="none" stroke="#4f46e5" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-indigo)"/>
+  <g class="dg-edge-label">
+    <rect x="429.0" y="236" width="76.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="467.2" y="248.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#4f46e5" text-anchor="middle">ETA reached</text>
+  </g>
+  <path d="M 718.0 121 L 921.5 121 L 921.5 218" fill="none" stroke="#e11d48" stroke-width="1.6" marker-end="url(#arrow-rose)"/>
+  <g class="dg-edge-label">
+    <rect x="773.9" y="133" width="91.6" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="819.7" y="145.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#e11d48" text-anchor="middle">no retries left</text>
+  </g>
+  <path d="M 369.5 146 L 369.5 218" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-amber)"/>
+  <g class="dg-edge-label">
+    <rect x="340.9" y="173" width="57.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="369.5" y="185.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#d97706" text-anchor="middle">cancel()</text>
+  </g>
+  <path d="M 294.2 121 L 102.1 121 L 102.1 218" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-slate)"/>
+  <g class="dg-edge-label">
+    <rect x="160.7" y="133" width="74.8" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="198.1" y="145.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#475569" text-anchor="middle">TTL expired</text>
+  </g>
+  <g class="dg-legend">
+    <rect x="24" y="308" width="978.8" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <line x1="40" y1="324" x2="66" y2="324" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-emerald)"/>
+    <text x="74" y="327.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Primary execution and completion transitions</text>
+    <line x1="340.8" y1="324" x2="366.8" y2="324" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-rose)"/>
+    <text x="374.8" y="327.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Terminal failure transition</text>
+    <line x1="544.9" y1="324" x2="570.9" y2="324" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+    <text x="578.9" y="327.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Delayed retry, cancellation, or expiry transition</text>
+  </g>
+</svg>

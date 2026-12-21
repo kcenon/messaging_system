@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): Historical design and implementation plan (completed); see active Task module documentation in [`docs/task/ARCHITECTURE.md`](../task/ARCHITECTURE.md) and [`docs/task/API_REFERENCE.md`](../task/API_REFERENCE.md).
+
 # Distributed Task Queue System - Improvement Plan
 
 ## Executive Summary

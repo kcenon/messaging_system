@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-API-005"
+doc_title: "Task Module API Reference"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "API"
+---
+
 # Task Module API Reference
 
 Complete API documentation for the Task module.

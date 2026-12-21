@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): Historical 2025-10-21 build verification snapshot; see current CI workflows and [`README.md`](../../README.md) / [`docs/performance/BASELINE.md`](../performance/BASELINE.md).
+
 # Build Test Results - Messaging System v2.0
 
 ## Test Date

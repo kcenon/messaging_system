@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-044"
+doc_title: "Task Module Workflow Patterns"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Task Module Workflow Patterns
 
 This guide covers common workflow patterns for the Task module.

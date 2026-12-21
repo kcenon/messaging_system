@@ -1,8 +1,18 @@
+---
+doc_id: "MSG-FEAT-002"
+doc_title: "Messaging System Features"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "FEAT"
+---
+
 # Messaging System Features
 
 **Version**: 0.2.2
 **Last Updated**: 2025-12-25
-**Language**: [English] | [한국어](FEATURES_KO.md)
+**Language**: [English] | [한국어](FEATURES.kr.md)
 
 ---
 
@@ -1100,9 +1110,9 @@ Features:
 
 For usage examples and getting started guides, see:
 - [Quick Start Guide](guides/QUICK_START.md)
-- [Pattern Examples](PATTERNS_API.md)
+- [Pattern Examples](advanced/PATTERNS_API.md)
 - [API Reference](API_REFERENCE.md)
-- [Integration Guide](guides/INTEGRATION.md)
+- [Integration Guide](integration/README.md)
 - [Task System Architecture](task/ARCHITECTURE.md)
 
 ---

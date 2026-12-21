@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-QUAL-001"
+doc_title: "Messaging System 프로덕션 품질"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "QUAL"
+---
+
 # Messaging System 프로덕션 품질
 
 **버전**: 0.1.0
@@ -90,6 +100,6 @@ messaging_system은 포괄적인 품질 보증으로 프로덕션에 사용할 �
 
 ## 관련 문서
 
-- [아키텍처](ARCHITECTURE_KO.md)
-- [벤치마크](BENCHMARKS_KO.md)
+- [아키텍처](ARCHITECTURE.kr.md)
+- [벤치마크](BENCHMARKS.kr.md)
 - [문제 해결](guides/TROUBLESHOOTING.md)

@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-INTR-002"
+doc_title: "Integration Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "INTR"
+---
+
 # Integration Guide
 
 **Version**: 0.1.0
@@ -423,9 +433,8 @@ The `message_bus_collector` provides integration with monitoring_system for coll
 
 ### Prerequisites
 
-- `monitoring_system` available (automatically fetched via FetchContent)
-- `WITH_MONITORING_SYSTEM` compile definition enabled (automatic when monitoring_system is found)
-- The `KCENON_WITH_MONITORING_SYSTEM` macro from `feature_flags.h` gates the monitoring integration
+- `monitoring_system` available (automatically fetched via FetchContent or local sibling directory)
+- `MESSAGING_ENABLE_MONITORING=ON` CMake option enabled (defines `WITH_MONITORING_SYSTEM` when `monitoring_system` is found; `feature_flags.h` also defines `KCENON_WITH_MONITORING_SYSTEM`)
 - `KCENON_HAS_COMMON_EXECUTOR=1` is automatically defined when `common_system` is linked, enabling the `thread_pool` to inherit from `IExecutor` interface
 
 ### Collected Metrics

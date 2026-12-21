@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-MIGR-001"
+doc_title: "Migration Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "MIGR"
+---
+
 # Migration Guide
 
 **Version**: 0.2.0
@@ -711,12 +721,16 @@ Benchmark your specific use case.
 
 ### Q: Are there any runtime dependencies?
 
-**A**: v2.0 requires:
-- common_system >= 2.0
-- container_system >= 2.0
-- (Optional) thread_system >= 2.0
-- (Optional) logger_system >= 2.0
-- (Optional) monitoring_system >= 2.0
+**A**: Required dependencies are:
+- `common_system` (`Result<T>`, `IExecutor`, `ILogger` + `GlobalLoggerRegistry`)
+- `thread_system`
+- `container_system`
+
+Optional integrations:
+- `network_system` (`KCENON_WITH_NETWORK_SYSTEM=ON`)
+- `monitoring_system` (`MESSAGING_ENABLE_MONITORING=ON`)
+- `database_system`
+- Runtime `logger_system` binding via `common_system::ILogger` (not a CMake or vcpkg dependency)
 
 ### Q: How do I enable lock-free queues?
 
@@ -748,10 +762,10 @@ subscriber sub(bus);
 
 ## Additional Resources
 
-- [API Reference](./API_REFERENCE.md)
-- [Patterns API](./PATTERNS_API.md)
-- [Architecture Documentation](./ARCHITECTURE.md)
-- [Getting Started Guide](./GETTING_STARTED.md)
+- [API Reference](../API_REFERENCE.md)
+- [Patterns API](../advanced/PATTERNS_API.md)
+- [Architecture Documentation](../ARCHITECTURE.md)
+- [Getting Started Guide](./QUICK_START.md)
 - [Troubleshooting Guide](./TROUBLESHOOTING.md)
 
 ---
@@ -760,8 +774,8 @@ subscriber sub(bus);
 
 For migration assistance:
 - Check [GitHub Issues](https://github.com/kcenon/messaging_system/issues)
-- Review [Examples](../examples/)
-- Consult [Integration Tests](../integration_tests/)
+- Review [Examples](../../examples/CMakeLists.txt)
+- Consult [Integration Tests](../../integration_tests/CMakeLists.txt)
 
 ---
 

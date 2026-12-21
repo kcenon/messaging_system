@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-039"
+doc_title: "Frequently Asked Questions"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Frequently Asked Questions
 
 **Version**: 0.1.0
@@ -39,13 +49,17 @@ FetchContent_MakeAvailable(messaging_system)
 
 ### Q: What dependencies are required?
 
-A: Dependencies are fetched automatically:
-- common_system
-- thread_system
-- container_system
-- logger_system
-- monitoring_system
-- network_system
+A: Required dependencies are:
+- `common_system` (`Result<T>`, `IExecutor`, `ILogger` + `GlobalLoggerRegistry`)
+- `thread_system`
+- `container_system`
+
+Optional integrations:
+- `network_system` (`KCENON_WITH_NETWORK_SYSTEM=ON`)
+- `monitoring_system` (`MESSAGING_ENABLE_MONITORING=ON`)
+- `database_system`
+
+(`logger_system` is not a direct CMake or vcpkg dependency; concrete loggers bind at runtime via `common_system::ILogger`.)
 
 ---
 

@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-041"
+doc_title: "Task 모듈 설정 가이드"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Task 모듈 설정 가이드
 
 이 가이드는 Task 모듈의 모든 설정 옵션을 다룹니다.
@@ -452,8 +462,8 @@ memory_optimized.queue.persistence_path = "/var/lib/task_queue/";
 
 ## 관련 문서
 
-- [빠른 시작 가이드](QUICK_START_KO.md)
-- [아키텍처 가이드](ARCHITECTURE_KO.md)
-- [API 레퍼런스](API_REFERENCE_KO.md)
-- [패턴 가이드](PATTERNS_KO.md)
-- [문제 해결](TROUBLESHOOTING_KO.md)
+- [빠른 시작 가이드](QUICK_START.kr.md)
+- [아키텍처 가이드](ARCHITECTURE.kr.md)
+- [API 레퍼런스](API_REFERENCE.kr.md)
+- [패턴 가이드](PATTERNS.kr.md)
+- [문제 해결](TROUBLESHOOTING.kr.md)
