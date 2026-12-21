@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-API-004"
+doc_title: "Task 모듈 API 레퍼런스"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "API"
+---
+
 # Task 모듈 API 레퍼런스
 
 Task 모듈의 완전한 API 문서입니다.
@@ -954,8 +964,8 @@ explicit task_system(const task_system_config& config = {});
 
 ## 관련 문서
 
-- [빠른 시작 가이드](QUICK_START_KO.md)
-- [아키텍처 가이드](ARCHITECTURE_KO.md)
-- [패턴 가이드](PATTERNS_KO.md)
-- [설정 가이드](CONFIGURATION_KO.md)
-- [문제 해결](TROUBLESHOOTING_KO.md)
+- [빠른 시작 가이드](QUICK_START.kr.md)
+- [아키텍처 가이드](ARCHITECTURE.kr.md)
+- [패턴 가이드](PATTERNS.kr.md)
+- [설정 가이드](CONFIGURATION.kr.md)
+- [문제 해결](TROUBLESHOOTING.kr.md)

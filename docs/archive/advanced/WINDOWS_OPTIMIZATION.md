@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): Historical 2025-11-17 Windows CI optimization notes; see `.github/workflows/ci.yml` and [`docs/performance/BASELINE.md`](../../performance/BASELINE.md).
+
 # Windows CI Performance Optimization
 
 **Version**: 0.1.0

@@ -1,8 +1,18 @@
+---
+doc_id: "MSG-PROJ-002"
+doc_title: "Messaging System Project Structure"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "PROJ"
+---
+
 # Messaging System Project Structure
 
 **Version**: 0.1.1
 **Last Updated**: 2025-12-10
-**Language**: [English] | [한국어](PROJECT_STRUCTURE_KO.md)
+**Language**: [English] | [한국어](PROJECT_STRUCTURE.kr.md)
 
 ---
 
@@ -318,18 +328,21 @@ CMakeLists.txt                  # Root configuration
 
 ### Required Dependencies
 
-| System | Purpose | Version |
-|--------|---------|---------|
-| **common_system** | Result<T>, error handling | >= 2.0 |
-| **container_system** | Message payloads | >= 2.0 |
+| System | Purpose |
+|--------|---------|
+| **common_system** | `Result<T>`, `IExecutor`, `ILogger` (`GlobalLoggerRegistry`), error handling |
+| **thread_system** | Thread pools (`standalone_backend`) and `thread_base` workers |
+| **container_system** | Message payloads (`value_container`) and serialization |
 
 ### Optional Dependencies
 
-| System | Purpose | Version |
-|--------|---------|---------|
-| **thread_system** | Thread pools | >= 2.0 |
-| **logger_system** | Logging | >= 2.0 |
-| **monitoring_system** | Metrics | >= 2.0 |
+| System | Purpose |
+|--------|---------|
+| **network_system** | Zero-Asio HTTP/WebSocket transport adapters (`KCENON_WITH_NETWORK_SYSTEM=ON`) |
+| **monitoring_system** | Metrics collector (`MESSAGING_ENABLE_MONITORING=ON`) |
+| **database_system** | Message persistence support |
+
+> Note: `logger_system` is not a CMake or vcpkg dependency (removed in Issue `#94`); concrete `ILogger` instances are bound at runtime via `common_system::GlobalLoggerRegistry`.
 
 ---
 

@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-048"
+doc_title: "Task Module Troubleshooting Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Task Module Troubleshooting Guide
 
 This guide helps you diagnose and resolve common issues with the Task module.

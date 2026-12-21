@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): Historical 2025-10-21 branch rebuild validation report; see current architecture and verification status in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) and [`docs/performance/BASELINE.md`](../performance/BASELINE.md).
+
 # Feature/system-rebuild 브랜치 검증 보고서
 
 ## 검증 일시

@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-PROJ-001"
+doc_title: "Messaging System 프로젝트 구조"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "PROJ"
+---
+
 # Messaging System 프로젝트 구조
 
 **버전**: 0.1.1
@@ -318,18 +328,21 @@ CMakeLists.txt                  # 루트 설정
 
 ### 필수 의존성
 
-| 시스템 | 목적 | 버전 |
-|--------|------|------|
-| **common_system** | Result<T>, 에러 처리 | >= 2.0 |
-| **container_system** | 메시지 페이로드 | >= 2.0 |
+| 시스템 | 목적 |
+|--------|------|
+| **common_system** | `Result<T>`, `IExecutor`, `ILogger` (`GlobalLoggerRegistry`), 에러 처리 |
+| **thread_system** | 스레드 풀 (`standalone_backend`) 및 `thread_base` 워커 |
+| **container_system** | 메시지 페이로드 (`value_container`) 및 직렬화 |
 
 ### 선택적 의존성
 
-| 시스템 | 목적 | 버전 |
-|--------|------|------|
-| **thread_system** | 스레드 풀 | >= 2.0 |
-| **logger_system** | 로깅 | >= 2.0 |
-| **monitoring_system** | 메트릭 | >= 2.0 |
+| 시스템 | 목적 |
+|--------|------|
+| **network_system** | Zero-Asio HTTP/WebSocket 전송 어댑터 (`KCENON_WITH_NETWORK_SYSTEM=ON`) |
+| **monitoring_system** | 메트릭 컬렉터 (`MESSAGING_ENABLE_MONITORING=ON`) |
+| **database_system** | 메시지 영속성 지원 |
+
+> 참고: `logger_system`은 CMake/vcpkg 의존성이 아니며(Issue `#94`에서 제거), 구체적인 `ILogger` 구현은 런타임에 `common_system::GlobalLoggerRegistry`로 바인딩합니다.
 
 ---
 

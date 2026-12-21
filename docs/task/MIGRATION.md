@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-MIGR-003"
+doc_title: "Task Module Migration Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "MIGR"
+---
+
 # Task Module Migration Guide
 
 This guide helps you migrate from previous versions of the Task module or from other task queue systems.

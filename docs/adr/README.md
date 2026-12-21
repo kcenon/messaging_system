@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-ADR-003"
+doc_title: "Architecture Decision Records (ADR)"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "ADR"
+---
+
 # Architecture Decision Records (ADR)
 
 This directory contains Architecture Decision Records (ADRs) for the messaging_system project. ADRs document significant architectural decisions made during the development of the system.
@@ -64,4 +74,4 @@ An Architecture Decision Record is a document that captures an important archite
 
 - [Architecture Overview](../ARCHITECTURE.md)
 - [Project Structure](../PROJECT_STRUCTURE.md)
-- [System Architecture](../advanced/SYSTEM_ARCHITECTURE.md)
+- [ADR-001: Logging Architecture](001-logging-architecture.md)

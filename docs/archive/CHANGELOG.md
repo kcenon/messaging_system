@@ -1,3 +1,5 @@
+> **Deprecated / Archived** (2026-12-21): Historical pre-2026 changelog; see the canonical changelog at [`../../CHANGELOG.md`](../../../CHANGELOG.md).
+
 # Messaging System Changelog
 
 All notable changes to this project will be documented in this file.

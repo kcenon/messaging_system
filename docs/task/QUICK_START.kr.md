@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-045"
+doc_title: "Task 모듈 빠른 시작 가이드"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Task 모듈 빠른 시작 가이드
 
 5분 만에 Task 모듈을 시작하세요.
@@ -229,8 +239,8 @@ if (outcome.is_ok()) {
 
 ## 다음 단계
 
-- [아키텍처 가이드](ARCHITECTURE_KO.md) - 시스템 설계 이해하기
-- [API 레퍼런스](API_REFERENCE_KO.md) - 완전한 API 문서
-- [패턴 가이드](PATTERNS_KO.md) - 워크플로우 패턴 배우기 (chain, chord)
-- [설정 가이드](CONFIGURATION_KO.md) - 환경에 맞게 설정하기
-- [문제 해결](TROUBLESHOOTING_KO.md) - 일반적인 문제와 해결책
+- [아키텍처 가이드](ARCHITECTURE.kr.md) - 시스템 설계 이해하기
+- [API 레퍼런스](API_REFERENCE.kr.md) - 완전한 API 문서
+- [패턴 가이드](PATTERNS.kr.md) - 워크플로우 패턴 배우기 (chain, chord)
+- [설정 가이드](CONFIGURATION.kr.md) - 환경에 맞게 설정하기
+- [문제 해결](TROUBLESHOOTING.kr.md) - 일반적인 문제와 해결책

@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-PERF-005"
+doc_title: "Performance Guide"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "PERF"
+---
+
 # Performance Guide
 
 This guide provides comprehensive information about the Messaging System's performance characteristics, benchmarking, optimization techniques, and monitoring capabilities.

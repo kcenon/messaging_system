@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-034"
+doc_title: "Contributing to Messaging System"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Contributing to Messaging System
 
 Thank you for your interest in contributing to messaging_system!
