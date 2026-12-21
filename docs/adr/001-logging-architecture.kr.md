@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-ADR-001"
+doc_title: "ADR-001: 로깅 아키텍처 - ILogger 인터페이스 vs logger_system"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "ADR"
+---
+
 # ADR-001: 로깅 아키텍처 - ILogger 인터페이스 vs logger_system
 
 ## 상태

@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 452" width="928" height="452" role="img" aria-label="Worker Pool Execution &amp; Result Storage Pipeline">
+  <title>Worker Pool Execution &amp; Result Storage Pipeline</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="928" height="452" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Worker Pool Execution &amp; Result Storage Pipeline</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#64748b">task_pool_worker threads (kcenon::thread::thread_base) dequeuing, executing, and recording outcomes</text>
+  <g class="dg-pill">
+    <rect x="809.6" y="20" width="94.4" height="20" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="856.8" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#1e40af" text-anchor="middle">thread_system</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="720.6" y="20" width="81" height="20" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="761.1" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#065f46" text-anchor="middle">worker_pool</text>
+  </g>
+  <line x1="24" y1="66" x2="904" y2="66" stroke="#e2e8f0" stroke-width="1"/>
+  <g class="dg-container">
+    <rect x="24" y="78" width="880" height="125" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M34,78 h860 a10,10 0 0 1 10,10 v18 h-880 v-18 a10,10 0 0 1 10,-10 z" fill="#dbeafe" opacity="0.90"/>
+    <line x1="24" y1="106" x2="904" y2="106" stroke="#3b82f6" stroke-width="0.8" opacity="0.45"/>
+    <text x="38" y="96.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af">Worker Execution Stage (Worker 1..N via thread_base::do_work)</text>
+  </g>
+  <g class="dg-card">
+    <rect x="38" y="116" width="180.6" height="73" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="52" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#3730a3">1. Dequeue Task</text>
+    <text x="128.3" y="154" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">task_queue::dequeue()</text>
+    <text x="128.3" y="170.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Poll named queues</text>
+  </g>
+  <path d="M 218.6 152.5 L 244.6 152.5" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-card">
+    <rect x="246.6" y="116" width="186.7" height="73" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="260.6" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">2. Lookup Handler</text>
+    <text x="339.9" y="154" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Match task_name</text>
+    <text x="339.9" y="170.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">task_handler_interface</text>
+  </g>
+  <path d="M 433.3 152.5 L 459.3 152.5" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-card">
+    <rect x="461.3" y="116" width="197.3" height="73" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="475.3" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#115e59">3. Execute Task</text>
+    <text x="559.9" y="154" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">handler-&gt;execute(t, ctx)</text>
+    <text x="559.9" y="170.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Progress &amp; checkpoints</text>
+  </g>
+  <path d="M 658.6 152.5 L 684.6 152.5" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-card">
+    <rect x="686.6" y="116" width="203.4" height="73" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="700.6" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#065f46">4. Store Outcome</text>
+    <text x="788.3" y="154" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">memory_result_backend</text>
+    <text x="788.3" y="170.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Wake async_result waiters</text>
+  </g>
+  <g class="dg-container">
+    <rect x="24" y="221" width="880" height="169" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M34,221 h860 a10,10 0 0 1 10,10 v18 h-880 v-18 a10,10 0 0 1 10,-10 z" fill="#fef3c7" opacity="0.90"/>
+    <line x1="24" y1="249" x2="904" y2="249" stroke="#f59e0b" stroke-width="0.8" opacity="0.45"/>
+    <text x="38" y="239.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#92400e">Failure &amp; Retry Policy Handling</text>
+  </g>
+  <g class="dg-card">
+    <rect x="38" y="259" width="192.7" height="73" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="52" y="280" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">Check Attempts</text>
+    <text x="134.4" y="297" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">attempt &lt; max_retries?</text>
+    <text x="134.4" y="313.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Invoke on_retry() hook</text>
+  </g>
+  <path d="M 230.7 295.5 L 256.7 295.5" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <g class="dg-card">
+    <rect x="258.7" y="259" width="198.9" height="73" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="272.7" y="280" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">Exponential Backoff</text>
+    <text x="358.2" y="297" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">delay * backoff^attempt</text>
+    <text x="358.2" y="313.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Transition -&gt; RETRYING</text>
+  </g>
+  <path d="M 457.6 295.5 L 483.6 295.5" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <g class="dg-card">
+    <rect x="485.6" y="259" width="184.5" height="73" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="499.6" y="280" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#115e59">Delayed Re-Queue</text>
+    <text x="577.9" y="297" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">task_queue with ETA</text>
+    <text x="577.9" y="313.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Worker re-acquires</text>
+  </g>
+  <path d="M 670.1 295.5 L 696.1 295.5" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <g class="dg-card">
+    <rect x="698.1" y="259" width="191.9" height="73" rx="10" fill="#fff1f2" stroke="#f43f5e" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="712.1" y="280" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#9f1239">Terminal Failure</text>
+    <text x="794.1" y="297" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Transition -&gt; FAILED</text>
+    <text x="794.1" y="313.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b" text-anchor="middle">Store error in backend</text>
+  </g>
+  <g class="dg-note">
+    <rect x="38" y="344" width="852" height="32" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="50" y="362" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">Each task_pool_worker inherits kcenon::thread::thread_base for cooperative shutdown and wake intervals.</text>
+  </g>
+  <g class="dg-legend">
+    <rect x="24" y="404" width="880" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <line x1="40" y1="420" x2="66" y2="420" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+    <text x="74" y="423.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Normal worker execution pipeline</text>
+    <line x1="273.6" y1="420" x2="299.6" y2="420" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+    <text x="307.6" y="423.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Retry backoff and terminal failure handling</text>
+  </g>
+</svg>

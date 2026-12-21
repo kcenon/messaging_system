@@ -1,3 +1,13 @@
+---
+doc_id: "MSG-GUID-033"
+doc_title: "Design Patterns and Architectural Decisions"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "GUID"
+---
+
 # Design Patterns and Architectural Decisions
 
 ## Overview

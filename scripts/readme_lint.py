@@ -100,6 +100,10 @@ class Images(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag.lower() == "img":
             self.sources.append((self.getpos()[0], dict(attrs).get("src", "")))
+        elif tag.lower() == "source":
+            srcset = dict(attrs).get("srcset", "")
+            if srcset:
+                self.sources.append((self.getpos()[0], srcset.split()[0]))
 
     def handle_data(self, data):
         self.text.append(data)
@@ -112,6 +116,19 @@ def workflow_badge(url: str, root: Path):
         parsed.scheme == "https" and parsed.netloc == "github.com" and match
         and (root / ".github/workflows" / match[1]).is_file()
     )
+
+
+def local_diagram_svg(url: str, root: Path) -> bool:
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith("/"):
+        return False
+    path = (root / parsed.path).resolve()
+    diagram_root = (root / "docs/assets/diagrams").resolve()
+    return diagram_root in path.parents and path.suffix.lower() == ".svg" and path.is_file()
+
+
+def valid_readme_image(url: str, root: Path) -> bool:
+    return workflow_badge(url, root) or local_diagram_svg(url, root)
 
 
 def lint(source: str, root: Path = ROOT):
@@ -143,7 +160,7 @@ def lint(source: str, root: Path = ROOT):
     html = Images()
     html.feed("\n".join(line for _, line in visible))
     for number, url in html.sources:
-        if not workflow_badge(url, root):
+        if not valid_readme_image(url, root):
             findings.append(Finding(number, f"image must use a badge for an existing repository workflow: {url!r}"))
     claim_lines = set()
     for number, line in visible:
@@ -155,7 +172,7 @@ def lint(source: str, root: Path = ROOT):
                 url = url.strip("<>")
             else:
                 url = definitions.get(ref_key(match[3] or match[1]), "")
-            if not workflow_badge(url, root):
+            if not valid_readme_image(url, root):
                 findings.append(Finding(number, f"image must use a badge for an existing repository workflow: {url!r}"))
         text = IMAGE.sub("", line)
         text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)

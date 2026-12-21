@@ -1,8 +1,18 @@
+---
+doc_id: "MSG-QUAL-002"
+doc_title: "Messaging System Production Quality"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "messaging_system"
+category: "QUAL"
+---
+
 # Messaging System Production Quality
 
 **Version**: 0.1.0
 **Last Updated**: 2025-11-18
-**Language**: [English] | [한국어](PRODUCTION_QUALITY_KO.md)
+**Language**: [English] | [한국어](PRODUCTION_QUALITY.kr.md)
 
 ---
 
@@ -232,8 +242,8 @@ This document outlines the quality standards, testing coverage, and reliability 
 - [API Reference](API_REFERENCE.md) - Complete API documentation
 - [Features](FEATURES.md) - Feature overview
 - [Benchmarks](BENCHMARKS.md) - Performance characteristics
-- [Patterns API](PATTERNS_API.md) - Messaging patterns
-- [Migration Guide](MIGRATION_GUIDE.md) - Upgrade instructions
+- [Patterns API](advanced/PATTERNS_API.md) - Messaging patterns
+- [Migration Guide](guides/MIGRATION_GUIDE.md) - Upgrade instructions
 
 ---
 

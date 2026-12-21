@@ -10,6 +10,8 @@ category: "PERF"
 
 # Performance Baseline
 
+> **Language:** **English** | [한국어](BASELINE.kr.md)
+
 **Version**: 1.2.0
 **Last Updated**: 2026-12-20
 

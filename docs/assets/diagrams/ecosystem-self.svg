@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1322 1114" width="1322" height="1114" role="img" aria-label="kcenon 14-repository ecosystem dependency graph highlighting messaging_system">
+  <title>kcenon Ecosystem Topology -- messaging_system</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1322" height="1114" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">kcenon Ecosystem Topology -- messaging_system</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#64748b">SSOT v1.0.0 | Verified 2026-12-20 | vcpkg-registry 86fafa5116</text>
+  <g class="dg-pill">
+    <rect x="1187.6" y="20" width="110.4" height="20" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+    <text x="1242.8" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#334155" text-anchor="middle">Tiers 0-6 + Infra</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="1117.1" y="20" width="62.5" height="20" rx="10" fill="#ffffff" stroke="#6366f1" stroke-width="1"/>
+    <text x="1148.3" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#3730a3" text-anchor="middle">14 Repos</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="1015.5" y="20" width="93.6" height="20" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="1062.3" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#065f46" text-anchor="middle">Tier 5 | C++20</text>
+  </g>
+  <line x1="24" y1="66" x2="1298" y2="66" stroke="#e2e8f0" stroke-width="1"/>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="78" width="1040" height="106" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,78 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#e0e7ff" opacity="0.90"/>
+    <line x1="134" y1="106" x2="1174" y2="106" stroke="#6366f1" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="96.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3730a3">Tier 0: Foundation</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="112" width="1012" height="60" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="133" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#3730a3">common_system</text>
+    <rect x="1102" y="118" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#6366f1" stroke-width="1"/>
+    <text x="1126" y="130" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#3730a3" text-anchor="middle">C++20</text>
+    <text x="162" y="150" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Result&lt;T&gt;, IExecutor, ILogger, IMonitor, DI, EventBus</text>
+    <text x="162" y="166.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="202" width="1040" height="106" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,202 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#dbeafe" opacity="0.90"/>
+    <line x1="134" y1="230" x2="1174" y2="230" stroke="#3b82f6" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="220.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af">Tier 1: Core</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="236" width="498" height="60" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="257" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">thread_system</text>
+    <rect x="588" y="242" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="612" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e40af" text-anchor="middle">C++20</text>
+    <text x="162" y="274" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Thread pools, DAG scheduler, MPMC lock-free queues</text>
+    <text x="162" y="290.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-card">
+    <rect x="662" y="236" width="498" height="60" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="676" y="257" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">container_system</text>
+    <rect x="1102" y="242" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="1126" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e40af" text-anchor="middle">C++20</text>
+    <text x="676" y="274" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Value containers, Binary/JSON/XML/MsgPack codecs</text>
+    <text x="676" y="290.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="326" width="1040" height="106" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,326 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#ccfbf1" opacity="0.90"/>
+    <line x1="134" y1="354" x2="1174" y2="354" stroke="#14b8a6" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="344.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#115e59">Tier 2: Logging</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="148" y="360" width="1012" height="60" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="381" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#115e59">logger_system</text>
+    <rect x="1102" y="366" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#14b8a6" stroke-width="1"/>
+    <text x="1126" y="378" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#115e59" text-anchor="middle">C++20</text>
+    <text x="162" y="398" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Async logging, encrypted rotating sinks, OTLP</text>
+    <text x="162" y="414.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="450" width="1040" height="106" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,450 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#fef3c7" opacity="0.90"/>
+    <line x1="134" y1="478" x2="1174" y2="478" stroke="#f59e0b" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="468.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#92400e">Tier 3: Observability &amp; Data</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="484" width="498" height="60" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="505" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">monitoring_system</text>
+    <rect x="588" y="490" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#f59e0b" stroke-width="1"/>
+    <text x="612" y="502" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#92400e" text-anchor="middle">C++20</text>
+    <text x="162" y="522" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">metric_factory, TLS buffers, tracing, health alerts</text>
+    <text x="162" y="538.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-card">
+    <rect x="662" y="484" width="498" height="60" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="676" y="505" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">database_system</text>
+    <rect x="1102" y="490" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#f59e0b" stroke-width="1"/>
+    <text x="1126" y="502" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#92400e" text-anchor="middle">C++20</text>
+    <text x="676" y="522" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Unified DAL (PostgreSQL/SQLite/Mongo/Redis), pool</text>
+    <text x="676" y="538.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v2.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="574" width="1040" height="106" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,574 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#dbeafe" opacity="0.90"/>
+    <line x1="134" y1="602" x2="1174" y2="602" stroke="#3b82f6" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="592.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af">Tier 4: Networking (Zero-Asio)</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="608" width="1012" height="60" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="629" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">network_system</text>
+    <rect x="1102" y="614" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="1126" y="626" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e40af" text-anchor="middle">C++20</text>
+    <text x="162" y="646" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Zero-Asio I/O, OpenSSL 3.5+ TLS, HTTP1-3/QUIC/gRPC</text>
+    <text x="162" y="662.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="698" width="1040" height="106" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,698 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#d1fae5" opacity="0.90"/>
+    <line x1="134" y1="726" x2="1174" y2="726" stroke="#10b981" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="716.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#065f46">Tier 5: Domain Services &amp; Messaging</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="732" width="326.7" height="60" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2.6" stroke-dasharray="6,4" filter="url(#shadow)"/>
+    <text x="162" y="753" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#065f46">messaging_system</text>
+    <rect x="412.7" y="738" width="52" height="17" rx="8.5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="438.7" y="750" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#065f46" text-anchor="middle">Current</text>
+    <text x="162" y="770" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Pub/sub, task queues, topic routing (ILogger DI)</text>
+    <text x="162" y="786.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v1.0.0 | BSD-3-Clause</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="490.7" y="732" width="326.7" height="60" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="504.7" y="753" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#065f46">file_trans_system</text>
+    <rect x="759.3" y="738" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="783.3" y="750" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#065f46" text-anchor="middle">C++20</text>
+    <text x="504.7" y="770" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Chunked transfer, LZ4, AES-256-GCM, sliding window</text>
+    <text x="504.7" y="786.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v0.2.0.0 | BSD-3-Clause</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="833.3" y="732" width="326.7" height="60" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="847.3" y="753" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#065f46">pacs_system</text>
+    <rect x="1102" y="738" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+    <text x="1126" y="750" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#065f46" text-anchor="middle">C++20</text>
+    <text x="847.3" y="770" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">DICOM DIMSE, DICOMweb, codecs, WAL storage, XDS</text>
+    <text x="847.3" y="786.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v0.1.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="822" width="1040" height="106" rx="10" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M144,822 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#f3e8ff" opacity="0.90"/>
+    <line x1="134" y1="850" x2="1174" y2="850" stroke="#a855f7" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="840.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6b21a8">Tier 6: Medical Applications &amp; Bridges</text>
+  </g>
+  <g class="dg-card">
+    <rect x="148" y="856" width="498" height="60" rx="10" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="162" y="877" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#6b21a8">pacs_bridge</text>
+    <rect x="588" y="862" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#a855f7" stroke-width="1"/>
+    <text x="612" y="874" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#6b21a8" text-anchor="middle">C++23</text>
+    <text x="162" y="894" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">HL7 v2 MLLP / FHIR R4 (Subscription) to MWL/MPPS</text>
+    <text x="162" y="910.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v0.2.0.0 | Apache-2.0+LLVM</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="662" y="856" width="498" height="60" rx="10" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="676" y="877" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#6b21a8">dicom_viewer</text>
+    <rect x="1102" y="862" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#a855f7" stroke-width="1"/>
+    <text x="1126" y="874" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#6b21a8" text-anchor="middle">C++23</text>
+    <text x="676" y="894" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Crow REST/WS + React 18 viewer, RenderSessionManager</text>
+    <text x="676" y="910.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v0.3.0 | BSD-3-Clause</text>
+  </g>
+  <g class="dg-container" opacity="0.88">
+    <rect x="134" y="946" width="1040" height="106" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4" filter="url(#shadow)"/>
+    <path d="M144,946 h1020 a10,10 0 0 1 10,10 v18 h-1040 v-18 a10,10 0 0 1 10,-10 z" fill="#e2e8f0" opacity="0.90"/>
+    <line x1="134" y1="974" x2="1174" y2="974" stroke="#64748b" stroke-width="0.8" opacity="0.45"/>
+    <text x="148" y="964.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#334155">Supporting Infrastructure</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="148" y="980" width="498" height="60" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4" filter="url(#shadow)"/>
+    <text x="162" y="1001" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">vcpkg-registry</text>
+    <rect x="588" y="986" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+    <text x="612" y="998" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#334155" text-anchor="middle">C++20</text>
+    <text x="162" y="1018" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Public custom registry for Core 8 kcenon ports</text>
+    <text x="162" y="1034.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">rolling | BSD-3-Clause</text>
+  </g>
+  <g class="dg-card" opacity="0.45">
+    <rect x="662" y="980" width="498" height="60" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4" filter="url(#shadow)"/>
+    <text x="676" y="1001" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">dcmtk-docker</text>
+    <rect x="1102" y="986" width="48" height="17" rx="8.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+    <text x="1126" y="998" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#334155" text-anchor="middle">C++17</text>
+    <text x="676" y="1018" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">Debian trixie + DCMTK 3.6.9 5-service PACS peer</text>
+    <text x="676" y="1034.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#1e293b">v0.3.0 | MIT</text>
+  </g>
+  <path d="M 148 755.2 L 38 755.2 L 38 139 L 146 139" fill="none" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)" opacity="0.95"/>
+  <path d="M 148 759.8 L 62 759.8 L 62 266 L 146 266" fill="none" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)" opacity="0.95"/>
+  <path d="M 148 764.2 L 86 764.2 L 86 314 L 678 314 L 678 298" fill="none" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)" opacity="0.95"/>
+  <path d="M 458.7 792 L 458.7 810 L 1196 810 L 1196 634 L 1162 634" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-blue)" opacity="0.95"/>
+  <path d="M 458.7 792 L 458.7 813 L 1218 813 L 1218 562 L 630 562 L 630 546" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-amber)" opacity="0.95"/>
+  <path d="M 458.7 792 L 458.7 816 L 1240 816 L 1240 518 L 1162 518" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-amber)" opacity="0.95"/>
+  <path d="M 630 916 L 630 934 L 1262 934 L 1262 810 L 458.7 810 L 458.7 794" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-emerald)" opacity="0.95"/>
+  <g class="dg-legend">
+    <rect x="24" y="1066" width="1274" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <line x1="40" y1="1082" x2="66" y2="1082" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow-indigo)"/>
+    <text x="74" y="1085.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Required dependency (Consumer -&gt; Provider)</text>
+    <line x1="337.4" y1="1082" x2="363.4" y2="1082" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+    <text x="371.4" y="1085.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Optional / Integrated dependency or test peer</text>
+    <rect x="647.7" y="1076" width="22" height="12" rx="3" fill="#f8fafc" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,2"/>
+    <text x="679.7" y="1085.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Experimental / Infrastructure boundary</text>
+  </g>
+</svg>

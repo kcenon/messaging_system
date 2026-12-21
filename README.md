@@ -10,35 +10,36 @@
 
 ## Overview
 
-`messaging_system` is an **experimental** C++20 messaging infrastructure library in the [kcenon](https://github.com/kcenon) ecosystem providing topic-based pub/sub (`message_bus`, `topic_router`), request/reply, event streaming, pipes-and-filters pipelines, task scheduling, and Zero-Asio HTTP/WebSocket transports migrated onto `network_system` v1.0.0 and `container_system` v1.0.0 (`#253`).
+`messaging_system` is an **experimental** C++20 messaging infrastructure library in the [kcenon](https://github.com/kcenon) ecosystem providing topic-based pub/sub (`message_bus`, `topic_router`), request/reply, event streaming, pipes-and-filters pipelines, distributed task queues, and Zero-Asio HTTP/WebSocket transports built on `network_system` and `container_system` (`#253`).
 
-> **Experimental Status Notice:** No official release tag has been published yet and public APIs remain subject to change prior to `v1.0.0`. Benchmark methodology and measured figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+> **Experimental Status Notice:** No official release tag has been published yet and public APIs remain subject to change prior to `v1.0.0`. Benchmark methodology and measured figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/performance/BASELINE.md](docs/performance/BASELINE.md).
 
 ## Key Features
 
-- **Core Messaging**: `message_bus`, wildcard `topic_router` (`*`, `#`), thread-safe priority `message_queue`, dead-letter queues, and container-based `message_serializer`.
-- **Patterns**: Pub/Sub (`publisher`, `subscriber`), Request/Reply, Event Streaming, Message Pipeline, and scheduled task queues (`cron_parser`, fuzzed in `#255`).
+- **Core Messaging**: `message_bus`, wildcard `topic_router` (`*`, `#`) with lock-free two-epoch unsubscribe draining, `message_broker` with content filtering and DLQ replay, priority `message_queue`, and `message_serializer`.
+- **Patterns & Task Queues**: Pub/Sub (`publisher`, `subscriber`), Request/Reply, Event Streaming, Message Pipeline, and `task_system` distributed task queues with `cron_parser` (`#255`).
 - **Backends & Transports**: `standalone_backend` and `integration_backend` (`IExecutor`), plus Zero-Asio HTTP and WebSocket transport adapters (`KCENON_WITH_NETWORK_SYSTEM=ON`).
-- **Observability & Stability**: Optional `monitoring_system` collector (`MESSAGING_ENABLE_MONITORING=ON`), `logger_system` integration (`MESSAGING_ENABLE_LOGGING=ON`), libFuzzer harnesses, A/B perf CI, and diagnostic soak CI (`#254`, `#255`, `#257`, `#259`).
+- **Observability & Stability**: Optional `monitoring_system` collector (`MESSAGING_ENABLE_MONITORING=ON`), runtime `common_system::ILogger` binding (`GlobalLoggerRegistry`), libFuzzer harnesses, A/B perf CI, and diagnostic soak CI (`#254`, `#255`, `#257`, `#259`).
 - **C++20 Modules (Experimental)**: Optional `kcenon::messaging_modules` target (`MESSAGING_BUILD_MODULES=ON`, CMake 3.28+).
 
-## Quick Start
+## Getting Started
 
 ### Requirements
 
 | Dependency | Version | Required | Notes |
 |------------|---------|----------|-------|
 | C++20 Compiler | GCC 13+ / Clang 16+ / Apple Clang 15+ / MSVC 2022+ | Yes | Verified on Ubuntu 24.04, macOS 15, Windows 2022 |
-| CMake | 3.20+ (minimum declared 3.16; 3.28+ for modules) | Yes | Build system |
-| kcenon Ecosystem | `common_system`, `thread_system`, `container_system`, `logger_system` | Yes | Required dependencies |
-| [network_system](https://github.com/kcenon/network_system) | v1.0.0 (Zero-Asio) | Optional | Enabled by default (`KCENON_WITH_NETWORK_SYSTEM=ON`) |
-| [monitoring_system](https://github.com/kcenon/monitoring_system) | latest | Optional | Enabled by default (`MESSAGING_ENABLE_MONITORING=ON`) |
-| OpenSSL | 3.x | Optional | Note: `vcpkg.json` currently pins `openssl` `3.4.1`, whereas `network_system` v1.0.0 targets OpenSSL 3.5+ when TLS is enabled (`MESSAGING_ENABLE_TLS=ON`) |
+| CMake | 3.16+ (3.28+ for modules) | Yes | Build system |
+| Required Ecosystem | `common_system`, `thread_system`, `container_system` | Yes | Logging uses `common_system::ILogger` + `GlobalLoggerRegistry` (no direct `logger_system` CMake/vcpkg dependency) |
+| [network_system](https://github.com/kcenon/network_system) | main / v1.0.0 (Zero-Asio) | Optional | Default `ON` (`KCENON_WITH_NETWORK_SYSTEM=ON`, built privately with `KCENON_NETWORK_ENABLE_TLS=OFF`) |
+| [monitoring_system](https://github.com/kcenon/monitoring_system) | latest | Optional | Default `ON` (`MESSAGING_ENABLE_MONITORING=ON`) |
+| [database_system](https://github.com/kcenon/database_system) | latest | Optional | Optional persistence support |
+| OpenSSL | 3.x | Optional | Used when `MESSAGING_ENABLE_TLS=ON` (`vcpkg.json` pins `openssl` `3.4.1`) |
 
 ### Building from Source
 
 ```bash
-# Using local sibling checkouts (common_system, thread_system, container_system, logger_system, network_system, monitoring_system)
+# Using local sibling checkouts (common_system, thread_system, container_system, plus optional deps)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMESSAGING_USE_LOCAL_SYSTEMS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
@@ -48,12 +49,19 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMESSAGING_USE_FETCHCONTENT=ON
 cmake --build build --parallel
 ```
 
-> **Install Note:** `CMakeLists.txt` disables `cmake --install` when `MESSAGING_USE_FETCHCONTENT=ON` because FetchContent targets cannot be exported. To install `messaging_system` as a CMake package, configure with `MESSAGING_USE_FETCHCONTENT=OFF` against installed/vcpkg dependencies, then run `cmake --install build`.
+> **Install & CMake Consumption Note:** `install()` exports `messaging_system-targets.cmake` without a `messaging_system-config.cmake` yet (and skips `install()` when `MESSAGING_USE_LOCAL_SYSTEMS=ON` or `MESSAGING_USE_FETCHCONTENT=ON`). Downstream projects should consume `messaging_system` via `FetchContent` or `add_subdirectory` and link `MessagingSystem::messaging_system_core`.
 
-### Consuming via CMake
+### Consuming via CMake (`FetchContent`)
 
 ```cmake
-find_package(messaging_system CONFIG REQUIRED)
+include(FetchContent)
+FetchContent_Declare(
+    messaging_system
+    GIT_REPOSITORY https://github.com/kcenon/messaging_system.git
+    GIT_TAG main
+)
+FetchContent_MakeAvailable(messaging_system)
+
 target_link_libraries(your_target PRIVATE MessagingSystem::messaging_system_core)
 ```
 
@@ -106,10 +114,10 @@ int main() {
 |--------|---------|-------------|
 | `MESSAGING_USE_EXTERNAL_SYSTEMS` | `ON` | Discover installed / vcpkg ecosystem packages |
 | `MESSAGING_USE_LOCAL_SYSTEMS` | `OFF` | Use sibling source directories |
-| `MESSAGING_USE_FETCHCONTENT` | `OFF` | Fetch ecosystem dependencies via FetchContent (disables `install()`) |
+| `MESSAGING_USE_FETCHCONTENT` | `OFF` | Fetch ecosystem dependencies via FetchContent |
 | `KCENON_WITH_NETWORK_SYSTEM` | `ON` | Enable `network_system` HTTP/WebSocket transport adapters |
 | `MESSAGING_ENABLE_MONITORING` | `ON` | Enable `monitoring_system` metrics collector integration |
-| `MESSAGING_ENABLE_LOGGING` | `ON` | Enable `logger_system` integration |
+| `MESSAGING_ENABLE_LOGGING` | `ON` | Enable logging integration via `common_system::ILogger` |
 | `MESSAGING_ENABLE_TLS` | `OFF` | Enable TLS/SSL support |
 | `MESSAGING_ENABLE_TRACING` | `ON` | Enable distributed tracing context |
 | `MESSAGING_ENABLE_HEALTH_CHECKS` | `ON` | Enable health checks and circuit breakers |
@@ -124,7 +132,12 @@ The `isolated` CMake preset (`cmake --preset isolated`) disables optional `netwo
 
 ## Ecosystem Integration
 
-`messaging_system` sits at **Tier 5** (`experimental`) of the 14-repository kcenon C++20 ecosystem, depending on `common_system`, `thread_system`, `container_system`, `logger_system`, and optionally `monitoring_system` and `network_system`. `pacs_bridge` optionally integrates `messaging_system`.
+`messaging_system` sits at **Tier 5** (`experimental`) of the 14-repository kcenon C++20 ecosystem, requiring `common_system`, `thread_system`, and `container_system`, with optional `network_system`, `monitoring_system`, and `database_system` support (logging uses `common_system::ILogger` rather than a direct `logger_system` dependency). `pacs_bridge` optionally integrates `messaging_system`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">
+  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="kcenon 14-repository ecosystem topology highlighting messaging_system">
+</picture>
 
 See [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for the dependency matrix and [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md) for the full 14-repository catalog.
 
@@ -132,17 +145,19 @@ See [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for the dependency matrix and [kcenon
 
 | Document | Description |
 |----------|-------------|
-| [Architecture](docs/architecture.md) | Message bus, router, backend, and transport design |
+| [Architecture](docs/ARCHITECTURE.md) | Message bus, router, backend, and transport design |
 | [API Reference](docs/API_REFERENCE.md) | Public classes, patterns, and error codes |
 | [Features](docs/FEATURES.md) | Feature overview and messaging patterns |
 | [Benchmarks](docs/BENCHMARKS.md) | Reproducible benchmark suites and methodology |
+| [Performance Baseline](docs/performance/BASELINE.md) | Measured 5-run median baselines and verification matrix |
 | [Project Structure](docs/PROJECT_STRUCTURE.md) | Directory layout and module boundaries |
 | [Ecosystem Integration](docs/ECOSYSTEM.md) | Position in the 14-repository kcenon ecosystem |
+| [Agent Guide](CLAUDE.md) | Repository build, architecture, and invariant summary |
 | [Changelog](CHANGELOG.md) | Recent development history |
-| [Documentation Index](docs/README.md) | Full documentation registry |
+| [Documentation Index](docs/README.md) | Full SSOT documentation registry |
 
 ## Contributing & License
 
-Contributions are welcome via Pull Request; see [docs/contributing/](docs/contributing/) and [GitHub Issues](https://github.com/kcenon/messaging_system/issues).
+Contributions are welcome via Pull Request; see [docs/contributing/CONTRIBUTING.md](docs/contributing/CONTRIBUTING.md) and [GitHub Issues](https://github.com/kcenon/messaging_system/issues).
 
 Licensed under the BSD 3-Clause License — see [LICENSE](LICENSE) for details.
