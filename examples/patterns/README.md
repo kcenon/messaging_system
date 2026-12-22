@@ -252,11 +252,11 @@ std::this_thread::sleep_for(std::chrono::milliseconds(100));
 After running these examples, you can:
 
 1. **Review the API Documentation**
-   - See [PATTERNS_API.md](../../docs/PATTERNS_API.md) for detailed API reference
+   - See [PATTERNS_API.md](../../docs/advanced/PATTERNS_API.md) for detailed API reference
    - See [API_REFERENCE.md](../../docs/API_REFERENCE.md) for core system APIs
 
 2. **Explore Integration**
-   - Check [MIGRATION_GUIDE.md](../../docs/MIGRATION_GUIDE.md) for integration patterns
+   - Check [MIGRATION_GUIDE.md](../../docs/guides/MIGRATION_GUIDE.md) for integration patterns
    - Review integration tests in `integration_tests/`
 
 3. **Build Your Application**
@@ -271,10 +271,10 @@ After running these examples, you can:
 
 ## Additional Resources
 
-- [Messaging System Architecture](../../docs/SYSTEM_ARCHITECTURE.md)
-- [Getting Started Guide](../../docs/GETTING_STARTED.md)
-- [Troubleshooting Guide](../../docs/TROUBLESHOOTING.md)
-- [Design Patterns](../../docs/DESIGN_PATTERNS.md)
+- [Messaging System Architecture](../../docs/ARCHITECTURE.md)
+- [Quick Start Guide](../../docs/guides/QUICK_START.md)
+- [Troubleshooting Guide](../../docs/guides/TROUBLESHOOTING.md)
+- [Design Patterns](../../docs/advanced/DESIGN_PATTERNS.md)
 
 ## Contributing
 

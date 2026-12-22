@@ -3,33 +3,24 @@ name: Documentation Audit
 on:
   pull_request:
     paths:
-      - 'README.md'
-      - 'README.kr.md'
       - 'docs/**'
+      - '*.md'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'examples/**'
+      - 'benchmarks/**'
+      - 'tests/**'
       - 'scripts/readme_lint.py'
       - 'scripts/tests/test_readme_lint.py'
       - '.github/workflows/doc-audit.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   audit:
-    name: Documentation Audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - name: Test README policy
-        run: python3 -m unittest discover -s scripts/tests -p 'test_readme_lint.py'
-
-      - name: Lint README
-        run: python3 scripts/readme_lint.py README.md README.kr.md
+    uses: kcenon/common_system/.github/workflows/reusable-doc-audit.yml@main
+    with:
+      readme-files: 'README.md README.kr.md'
