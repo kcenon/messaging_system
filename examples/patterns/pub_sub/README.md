@@ -111,5 +111,5 @@ Publishers created
 
 ## See Also
 
-- [Patterns API Documentation](../../../docs/PATTERNS_API.md)
+- [Patterns API Documentation](../../../docs/advanced/PATTERNS_API.md)
 - [API Reference](../../../docs/API_REFERENCE.md)
