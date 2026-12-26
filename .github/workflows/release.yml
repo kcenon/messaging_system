@@ -1,0 +1,17 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: kcenon/common_system/.github/workflows/release-template.yml@ddd690782e53f5a30f47fb80aa7818c6630547cd
+    with:
+      project-name: messaging_system
+      vcpkg-enabled: true
+      cmake-configure-options: '-DMESSAGING_BUILD_TESTS=ON'
