@@ -1,6 +1,6 @@
 # Messaging System
 
-**Status: experimental** | **Source version:** 1.0.0 (no tagged release published yet)
+**Status: experimental** | **Source version:** 2.0.0-alpha.1 (no tagged release published yet)
 
 [![CI](https://github.com/kcenon/messaging_system/actions/workflows/ci.yml/badge.svg)](https://github.com/kcenon/messaging_system/actions/workflows/ci.yml)
 [![Coverage](https://github.com/kcenon/messaging_system/actions/workflows/coverage.yml/badge.svg)](https://github.com/kcenon/messaging_system/actions/workflows/coverage.yml)
@@ -12,7 +12,7 @@
 
 `messaging_system` is an **experimental** C++20 messaging infrastructure library in the [kcenon](https://github.com/kcenon) ecosystem providing topic-based pub/sub (`message_bus`, `topic_router`), request/reply, event streaming, pipes-and-filters pipelines, distributed task queues, and Zero-Asio HTTP/WebSocket transports built on `network_system` and `container_system` (`#253`).
 
-> **Experimental Status Notice:** No official release tag has been published yet and public APIs remain subject to change prior to `v1.0.0`. Benchmark methodology and measured figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/performance/BASELINE.md](docs/performance/BASELINE.md).
+> **Experimental Status Notice:** No official release tag has been published yet and public APIs remain subject to change prior to `v2.0.0`. Benchmark methodology and measured figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/performance/BASELINE.md](docs/performance/BASELINE.md).
 
 ## Key Features
 
