@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-alpha.1] - 2026-12-26
+
+### Changed
+
+- Align `messaging_system` with the unified ecosystem `2.0.0` baseline: add root `VERSION` (`2.0.0-alpha.1`) as SSOT read by `CMakeLists.txt`, update `vcpkg.json` to `version-semver` (`2.0.0-alpha.1`) and remove the stale `openssl` `3.4.1` override, update `Doxyfile` and documentation, and add `.github/workflows/release.yml` pinned to `common_system@ddd690782e53f5a30f47fb80aa7818c6630547cd`.
+
 ### Added
 
 - Add `CLAUDE.md`, `docs/performance/BASELINE.kr.md`, and declarative light/dark SVG diagrams in `docs/assets/diagrams/` ([#274](https://github.com/kcenon/messaging_system/issues/274)).

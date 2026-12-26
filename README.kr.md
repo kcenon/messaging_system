@@ -1,6 +1,6 @@
 # Messaging System
 
-**Status: experimental** | **Source version:** 1.0.0 (no tagged release published yet)
+**Status: experimental** | **Source version:** 2.0.0-alpha.1 (no tagged release published yet)
 
 [![CI](https://github.com/kcenon/messaging_system/actions/workflows/ci.yml/badge.svg)](https://github.com/kcenon/messaging_system/actions/workflows/ci.yml)
 [![Coverage](https://github.com/kcenon/messaging_system/actions/workflows/coverage.yml/badge.svg)](https://github.com/kcenon/messaging_system/actions/workflows/coverage.yml)
@@ -12,7 +12,7 @@
 
 `messaging_system`은 [kcenon](https://github.com/kcenon) 에코시스템의 **실험적(experimental)** C++20 메시징 인프라 라이브러리입니다. 토픽 기반 Pub/Sub(`message_bus`, `topic_router`), Request/Reply, 이벤트 스트리밍, 파이프라인, 분산 작업 큐 및 `network_system` / `container_system` 기반 Zero-Asio HTTP/WebSocket 전송을 제공합니다(`#253`).
 
-> **실험적 상태 안내:** 아직 공식 릴리스 태그가 배포되지 않았으며 `v1.0.0` 이전까지 공개 API가 변경될 수 있습니다. 벤치마크 측정 방법론과 수치는 [docs/BENCHMARKS.kr.md](docs/BENCHMARKS.kr.md) 및 [docs/performance/BASELINE.kr.md](docs/performance/BASELINE.kr.md)에서 별도로 관리합니다.
+> **실험적 상태 안내:** 아직 공식 릴리스 태그가 배포되지 않았으며 `v2.0.0` 이전까지 공개 API가 변경될 수 있습니다. 벤치마크 측정 방법론과 수치는 [docs/BENCHMARKS.kr.md](docs/BENCHMARKS.kr.md) 및 [docs/performance/BASELINE.kr.md](docs/performance/BASELINE.kr.md)에서 별도로 관리합니다.
 
 ## 주요 기능
 
