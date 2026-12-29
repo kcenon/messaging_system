@@ -28,9 +28,7 @@ jobs:
           # Note: Ubuntu clang removed due to incomplete std::format support
           # when using libstdc++ (default on Ubuntu). C++20 std::format requires
           # either GCC 13+, MSVC, or Clang with libc++.
-          - os: macos-15
-            compiler: clang
-            triplet: arm64-osx
+          # macOS arm64 builds run via local-macos.yml and scripts/ci/macos-arm64.yml.
           - os: windows-2022
             compiler: msvc
             triplet: x64-windows
@@ -86,11 +84,6 @@ jobs:
         sudo apt install -y cmake build-essential gdb pkg-config curl zip unzip tar autoconf automake autoconf-archive ninja-build
         sudo apt install -y clang lld
         sudo apt install -y libgtest-dev libgmock-dev libyaml-cpp-dev
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install ninja pkg-config curl zip unzip autoconf automake autoconf-archive yaml-cpp googletest
 
     - name: Setup Visual Studio (Windows)
       if: runner.os == 'Windows'
