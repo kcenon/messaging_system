@@ -1,0 +1,38 @@
+name: Local macOS arm64
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  statuses: read
+  pull-requests: read
+
+jobs:
+  verify-local-macos:
+    name: Verify local macOS arm64 suites and cleanup
+    # Forks cannot request a local runner. Promotions must come from this repository.
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.base_ref == 'main' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 155
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows
+            scripts/ci
+      - name: Validate local macOS workflow contract
+        run: python3 -IB scripts/ci/test_check_macos_pr.py -v
+      - name: Check the owner's status for this exact merge candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -IBu scripts/ci/check_macos_pr.py

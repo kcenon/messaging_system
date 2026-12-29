@@ -1,0 +1,45 @@
+# Reviewed shell steps for isolated local macOS arm64 verification.
+jobs:
+  regression:
+    steps:
+      - name: Record macOS arm64 toolchain metadata
+        run: |
+          set -euo pipefail
+          sw_vers
+          clang++ --version | head -n 1
+          cmake --version | head -n 1
+          ninja --version
+
+      - name: Clone upstream kcenon dependencies
+        run: |
+          set -euo pipefail
+          parent="$(dirname "$GITHUB_WORKSPACE")"
+          for dep in common_system thread_system logger_system container_system network_system monitoring_system; do
+            rm -rf "${parent}/${dep}"
+            git clone --depth 1 "https://github.com/kcenon/${dep}.git" "${parent}/${dep}"
+          done
+
+      - name: Configure, build, and run tests
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON \
+            -DCMAKE_C_COMPILER=/usr/bin/clang \
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+            -DMESSAGING_BUILD_TESTS=ON \
+            -DMESSAGING_BUILD_EXAMPLES=OFF \
+            -DMESSAGING_USE_LOCAL_SYSTEMS=ON \
+            -DCOMMON_BUILD_TESTS=OFF \
+            -DCOMMON_BUILD_INTEGRATION_TESTS=OFF \
+            -DCOMMON_BUILD_EXAMPLES=OFF \
+            -DTHREAD_BUILD_TESTS=OFF \
+            -DTHREAD_BUILD_EXAMPLES=OFF \
+            -DCONTAINER_BUILD_TESTS=OFF \
+            -DLOGGER_BUILD_TESTS=OFF \
+            -DMONITORING_BUILD_TESTS=OFF \
+            -DMONITORING_BUILD_INTEGRATION_TESTS=OFF \
+            -DMONITORING_BUILD_EXAMPLES=OFF \
+            -DKCENON_NETWORK_BUILD_TESTS=OFF
+          cmake --build build -j"$(sysctl -n hw.ncpu)"
+          ctest --test-dir build --output-on-failure --no-tests=error --timeout 120
