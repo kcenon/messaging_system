@@ -109,3 +109,4 @@ Target & install notes:
 - **Diagrams**: Active Markdown docs use declarative Light/Dark SVG pairs under `docs/assets/diagrams/`. Do not embed Mermaid blocks in active docs.
 - **Doc checks**: Run `python3 scripts/readme_lint.py README.md README.kr.md` and `common_system` `diagram-gen lint` / `doc_audit`.
 - **Branching**: Feature PRs squash-merge into `develop`; `develop` promotes to `main` via merge commit (`gh pr merge --merge`). Never direct-push to `main` or `develop`.
+- **Local macOS verification**: Ready same-repository PRs into `develop` and `develop -> main` promotions verify `scripts/ci/macos-arm64.yml` locally via `kcenon-ci run --repo messaging_system --pr <number> --merge-sha <sha> --publish` and the read-only `.github/workflows/local-macos.yml` gate. Hosted macOS is reserved for `v*` release tags.
