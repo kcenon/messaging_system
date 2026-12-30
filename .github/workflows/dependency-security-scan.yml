@@ -6,13 +6,12 @@ on:
   pull_request:
     branches: [ main ]
   schedule:
-    # Run security scan daily at 2 AM UTC
-    - cron: '0 2 * * *'
+    # Weekly, Wednesday 05:11 UTC (kcenon/messaging_system#248)
+    - cron: '11 5 * * 3'
+  workflow_dispatch:
 
 permissions:
-  packages: write
   contents: read
-  security-events: write
 
 env:
   VCPKG_FEATURE_FLAGS: dependencygraph
@@ -21,6 +20,10 @@ env:
 jobs:
   security-scan:
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+      security-events: write
     
     steps:
     - name: Checkout code
@@ -127,6 +130,92 @@ jobs:
     - name: Notify on security issues
       if: failure()
       run: |
-        echo "🚨 Security scan detected issues!"
+        echo "Security scan detected issues."
         echo "Please review the scan results and take appropriate action."
         echo "High/Critical vulnerabilities should be addressed immediately."
+
+  # Report once after scheduled scan failures so broken schedules do not fail silently.
+  notify-scheduled-failure:
+    name: Report scheduled failure
+    needs:
+      - security-scan
+    if: ${{ always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: scheduled-failure-dependency-security-scan
+      cancel-in-progress: false
+    steps:
+      - name: Open or update failure issue
+        uses: actions/github-script@v9
+        env:
+          WORKFLOW_FILE: dependency-security-scan.yml
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        with:
+          script: |
+            if (context.eventName !== 'schedule') return;
+            const results = JSON.parse(process.env.NEEDS_JSON);
+            if (!Object.values(results).some(job => job.result === 'failure')) return;
+
+            const file = process.env.WORKFLOW_FILE;
+            const marker = `<!-- scheduled-ci-failure:${file} -->`;
+            const endMarker = `<!-- /scheduled-ci-failure:${file} -->`;
+            const title = `[Scheduled CI] ${file} failed`;
+            const attempt = process.env.GITHUB_RUN_ATTEMPT;
+            const repoUrl = `${process.env.GITHUB_SERVER_URL}/${context.repo.owner}/${context.repo.repo}`;
+            const runUrl = `${repoUrl}/actions/runs/${context.runId}/attempts/${attempt}`;
+            const report = [
+              marker,
+              '## Scheduled workflow failure',
+              '',
+              `**Workflow:** ${context.workflow} (\`.github/workflows/${file}\`)`,
+              `**Schedule (UTC):** \`${context.payload.schedule}\``,
+              `**Ref:** \`${context.ref}\``,
+              `**Commit:** [\`${context.sha}\`](${repoUrl}/commit/${context.sha})`,
+              `**Run:** [${context.runId}, attempt ${attempt}](${runUrl})`,
+              '',
+              '| Job | Result |',
+              '| --- | --- |',
+              ...Object.entries(results).map(([job, value]) => `| \`${job}\` | ${value.result} |`),
+              '',
+              'Skipped downstream jobs are listed separately from failures.',
+              'This block is updated automatically; keep investigation notes outside it.',
+              endMarker
+            ].join('\n');
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo,
+              state: 'all',
+              sort: 'created',
+              direction: 'desc',
+              per_page: 100
+            });
+            const matches = issues.filter(issue =>
+              !issue.pull_request &&
+              (issue.body || '').split('\n').some(line => line.trim() === marker)
+            );
+            const existing = matches.find(issue => issue.state === 'open') || matches[0];
+
+            if (!existing) {
+              const { data } = await github.rest.issues.create({
+                ...context.repo, title, body: report
+              });
+              core.info(`Scheduled failure tracked in ${data.html_url}`);
+            } else {
+              const start = existing.body.indexOf(marker);
+              const end = existing.body.indexOf(endMarker, start + marker.length);
+              if (end === -1) {
+                throw new Error(`Issue #${existing.number} has an incomplete report block; preserving its body.`);
+              }
+              const body = existing.body.slice(0, start) + report +
+                existing.body.slice(end + endMarker.length);
+              if (existing.state !== 'open' || existing.title !== title || existing.body !== body) {
+                await github.rest.issues.update({
+                  ...context.repo, issue_number: existing.number, state: 'open', title, body
+                });
+              }
+              core.info(`Scheduled failure tracked in ${existing.html_url}`);
+            }

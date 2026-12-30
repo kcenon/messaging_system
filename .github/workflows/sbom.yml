@@ -59,8 +59,9 @@ jobs:
         with open('vcpkg.json', 'r') as f:
             manifest = json.load(f)
 
+        version = manifest.get('version-semver') or manifest.get('version') or manifest.get('version-string') or 'N/A'
         print(f"**Project**: {manifest.get('name', 'N/A')}")
-        print(f"**Version**: {manifest.get('version', 'N/A')}")
+        print(f"**Version**: {version}")
         print()
         print("| Package | Features |")
         print("|---------|----------|")
@@ -81,8 +82,9 @@ jobs:
         with open('vcpkg.json', 'r') as f:
             manifest = json.load(f)
 
+        version = manifest.get('version-semver') or manifest.get('version') or manifest.get('version-string') or 'N/A'
         print(f"**Project**: {manifest.get('name', 'N/A')}")
-        print(f"**Version**: {manifest.get('version', 'N/A')}")
+        print(f"**Version**: {version}")
         print()
         print("| Package | Features |")
         print("|---------|----------|")
